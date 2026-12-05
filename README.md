@@ -272,6 +272,7 @@ Then point Claude to your local build:
 | "Get heart rate data from my ride" | Time-series workout data (optimized compact format) |
 | "Show photos from my hike" | Activity photos |
 | "Who gave kudos to activity 12345?" | Lists athletes who kudoed an activity |
+| "Show the comments on activity 12345" | Lists comments with author, time, and text (paginated) |
 
 ### Stats & Progress
 
