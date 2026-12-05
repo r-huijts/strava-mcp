@@ -173,7 +173,8 @@ async function main() {
         }
 
     } else {
-        console.log('\nTokens not saved. Please store them securely yourself.');
+        console.log('\nTokens not saved. For security they are not printed either.');
+        console.log('Run this script again and answer "yes", or use the connect-strava tool.');
     }
 
   } catch (error: any) {
