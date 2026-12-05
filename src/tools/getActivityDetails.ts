@@ -80,7 +80,7 @@ function formatActivityDetails(activity: StravaDetailedActivity): string {
     if (activity.max_heartrate !== undefined && activity.max_heartrate !== null) details += `   - Max Heart Rate: ${activity.max_heartrate.toFixed(0)} bpm\n`;
     if (activity.calories !== undefined) details += `   - Calories: ${activity.calories.toFixed(0)}\n`;
     if (activity.description) details += `   - Description: ${activity.description}\n`;
-    if (activity.gear) details += `   - Gear: ${activity.gear.name}\n`;
+    if (activity.gear) details += `   - Gear: ${activity.gear.name} (ID: ${activity.gear.id})\n`;
     if (activity.perceived_exertion) details += `   - perceived exertion: ${activity.perceived_exertion}\n`;
     if (activity.suffer_score) details += `   - Relative effort (Training Impulse): ${activity.suffer_score}\n`
     return details;
