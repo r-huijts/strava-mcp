@@ -33,7 +33,7 @@ describe("getActivityCommentsTool", () => {
     it("returns error when no access token", async () => {
         delete process.env.STRAVA_ACCESS_TOKEN;
         const result = await getActivityCommentsTool.execute({
-            id: 12345,
+            id: "12345",
         });
         expect(result.isError).toBe(true);
         expect(result.content[0].text).toContain("Missing Strava access token");
@@ -44,7 +44,7 @@ describe("getActivityCommentsTool", () => {
             data: mockComments,
         } as any);
 
-        const result = await getActivityCommentsTool.execute({ id: 12345 });
+        const result = await getActivityCommentsTool.execute({ id: "12345" });
 
         expect(result.isError).toBeFalsy();
         expect(result.content[0].text).toContain("Alice Smith");
@@ -55,7 +55,7 @@ describe("getActivityCommentsTool", () => {
     it("handles no comments", async () => {
         vi.spyOn(stravaApi, "get").mockResolvedValue({ data: [] } as any);
 
-        const result = await getActivityCommentsTool.execute({ id: 12345 });
+        const result = await getActivityCommentsTool.execute({ id: "12345" });
 
         expect(result.isError).toBeFalsy();
         expect(result.content[0].text).toContain("No comments found");
@@ -67,7 +67,7 @@ describe("getActivityCommentsTool", () => {
         } as any);
 
         await getActivityCommentsTool.execute({
-            id: 12345,
+            id: "12345",
             page_size: 10,
             after_cursor: "abc123",
         });
@@ -88,7 +88,7 @@ describe("getActivityCommentsTool", () => {
             new Error("Record Not Found (404)")
         );
 
-        const result = await getActivityCommentsTool.execute({ id: 99999 });
+        const result = await getActivityCommentsTool.execute({ id: "99999" });
 
         expect(result.isError).toBe(true);
         expect(result.content[0].text).toContain("not found");
@@ -99,7 +99,7 @@ describe("getActivityCommentsTool", () => {
             new Error("Network timeout")
         );
 
-        const result = await getActivityCommentsTool.execute({ id: 12345 });
+        const result = await getActivityCommentsTool.execute({ id: "12345" });
 
         expect(result.isError).toBe(true);
         expect(result.content[0].text).toContain("unexpected error");
@@ -109,7 +109,7 @@ describe("getActivityCommentsTool", () => {
     it("handles non-Error thrown values", async () => {
         vi.spyOn(stravaApi, "get").mockRejectedValue("something went wrong");
 
-        const result = await getActivityCommentsTool.execute({ id: 12345 });
+        const result = await getActivityCommentsTool.execute({ id: "12345" });
 
         expect(result.isError).toBe(true);
         expect(result.content[0].text).toContain("something went wrong");
@@ -130,7 +130,7 @@ describe("getActivityCommentsTool", () => {
             data: commentsNoCursor,
         } as any);
 
-        const result = await getActivityCommentsTool.execute({ id: 12345 });
+        const result = await getActivityCommentsTool.execute({ id: "12345" });
 
         expect(result.isError).toBeFalsy();
         expect(result.content[0].text).not.toContain("after_cursor");
@@ -141,7 +141,7 @@ describe("getActivityCommentsTool", () => {
             data: mockComments,
         } as any);
 
-        const result = await getActivityCommentsTool.execute({ id: 12345 });
+        const result = await getActivityCommentsTool.execute({ id: "12345" });
 
         expect(result.content[0].text).toContain("after_cursor");
         expect(result.content[0].text).toContain("def456");
@@ -152,10 +152,32 @@ describe("getActivityCommentsTool", () => {
             data: mockComments,
         } as any);
 
-        const result = await getActivityCommentsTool.execute({ id: 12345 });
+        const result = await getActivityCommentsTool.execute({ id: "12345" });
 
         expect(result.content).toHaveLength(2);
         expect(result.content[1].text).toContain("Complete Comment Data");
         expect(result.content[1].text).toContain('"Great ride!"');
+    });
+
+    describe("inputSchema", () => {
+        const { inputSchema } = getActivityCommentsTool;
+
+        it("accepts a numeric id and yields a string", () => {
+            expect(inputSchema.parse({ id: 12345 }).id).toBe("12345");
+        });
+
+        it("keeps a 64-bit id exact when passed as a string", () => {
+            expect(inputSchema.parse({ id: "9223372036854775807" }).id).toBe("9223372036854775807");
+        });
+
+        it("rejects a number beyond the safe integer range", () => {
+            expect(inputSchema.safeParse({ id: 2 ** 53 + 2 }).success).toBe(false);
+        });
+
+        it("rejects ids that are not positive integers", () => {
+            for (const id of ["../athlete", "123/kudos", "abc", "0", "-5", ""]) {
+                expect(inputSchema.safeParse({ id }).success, `id=${JSON.stringify(id)}`).toBe(false);
+            }
+        });
     });
 });

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getActivityComments as getActivityCommentsClient } from "../stravaClient.js";
+import { stravaIdSchema } from "../ids.js";
 
 const name = "get-activity-comments";
 
@@ -25,7 +26,7 @@ Notes:
 `;
 
 const inputSchema = z.object({
-    id: z.union([z.number(), z.string()]).describe("The identifier of the activity."),
+    id: stravaIdSchema("The identifier of the activity to fetch comments for."),
     page_size: z.number().int().optional().describe("Number of comments per page (default: 30)."),
     after_cursor: z.string().optional().describe("Cursor for fetching the next page of results."),
 });
