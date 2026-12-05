@@ -903,7 +903,7 @@ export async function exploreSegments(
         return await handleApiError<StravaExplorerResponse>(error, `exploreSegments with bounds ${bounds}`, async () => {
             // Use new token from environment after refresh
             const newToken = process.env.STRAVA_ACCESS_TOKEN!;
-            return exploreSegments(newToken, bounds, activityType);
+            return exploreSegments(newToken, bounds, activityType, minCat, maxCat);
         });
     }
 }
