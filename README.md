@@ -48,6 +48,8 @@ Once connected, just talk to Claude like you're talking to a friend who has acce
 
 ## Quick Start (3 Steps)
 
+**Requirement:** [Node.js](https://nodejs.org/) 18 or later. Claude Desktop starts the server with `npx`, which comes with Node.js. Check your version with `node --version`. If the command is not found, install the LTS version from [nodejs.org](https://nodejs.org/) and restart Claude Desktop.
+
 ### Step 1: Add to Claude Desktop
 
 Open your Claude Desktop configuration file:
@@ -349,7 +351,7 @@ If you're getting a JSONRPC error after updating to `@r-huijts/strava-mcp-server
 1. **Clear npx cache**: Run `rm -rf ~/.npm/_npx` in terminal
 2. **Verify config** uses `@r-huijts/strava-mcp-server` (not the old `strava-mcp-server`)
 3. **Restart Claude Desktop** completely (quit and reopen)
-4. **Test manually**: Run `npx -y @r-huijts/strava-mcp-server` - you should see "Starting Strava MCP Server v1.2.1..."
+4. **Test manually**: Run `npx -y @r-huijts/strava-mcp-server` - you should see "Starting Strava MCP Server v1.3.0..."
 
 ---
 

@@ -6,14 +6,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## 1.3.0 - 2026-12-05
+
+### Added
+- Add `get-athlete-shoes` tool (#31), `get-segment-leaderboard` tool (#34), `update-athlete-weight` tool (#36) and `get-activity-kudoers` tool (#49).
+- Add `get-gear` tool that fetches a bike or pair of shoes by gear ID (`GET /gear/{id}`), and show the gear ID in `get-activity-details` so it can be passed to `get-gear`.
+- Show Relative Effort (suffer score) in `get-activity-details` (#26).
+- Add a `summary_only` mode to `get-activity-streams` (#33).
+- `get-recent-activities` respects the athlete's measurement preference (#29).
+- Show an icon that matches the activity's sport type (#41).
+- Add an ESLint configuration, so `npm run lint` works (#71).
+- Add Vitest test runner and regression tests for `get-all-activities` filtering and schema preservation.
+- Add a stdio-based MCP smoke test script to validate tool behavior against the built `dist/server.js`.
+- Add `perceived_exertion` data in activity detailed model.
+
+### Changed
+- `get-activity-streams` now defaults to `low` resolution to keep responses small (#33).
+
 ### Fixed
 - `explore-segments` now returns a clear message when Strava refuses `segments/explore` (401/403): since September 1, 2026 the endpoint needs Strava Extended Access. Other errors are reported as before.
 - Fix `get-all-activities` filtering by `activityTypes` by preserving `type` and `sport_type` fields from the Strava `athlete/activities` response schema.
 - Handle Strava's 64-bit Activity and Athlete identifiers (effective June 1, 2027). IDs are now read from `id_str` and shown exactly instead of as a rounded JavaScript number, and tools that take an activity or athlete ID accept it as a string. A numeric ID beyond the safe integer range is rejected with a message asking for a string, rather than silently querying the wrong object.
 - Show route IDs from `id_str` in `list-athlete-routes` and `get-route` so they can be passed back exactly.
+- Show correct local start times for activities (#35).
+- Restore swim and climb stats in `get-athlete-stats` (#27).
+- Offer a way to recover from incorrect OAuth client credentials (#25).
+- Accept athlete profiles without a `weight` field (#46).
 
-### Added
-- Add Vitest test runner and regression tests for `get-all-activities` filtering and schema preservation.
-- Add a stdio-based MCP smoke test script to validate tool behavior against the built `dist/server.js`.
-- Add `perceived_exertion` data in activity detailed model.
-- Add `get-gear` tool that fetches a bike or pair of shoes by gear ID (`GET /gear/{id}`), and show the gear ID in `get-activity-details` so it can be passed to `get-gear`.
+### Security
+- `scripts/setup-auth.ts` no longer prints access and refresh tokens (#58).
+- Remove a debug log that wrote part of the access token to stderr (#69).
+
+### Documentation
+- Installation steps for MCP clients (#22) and documentation for `disconnect-strava`, `format-workout-file` and `get-server-version` (#54).
+- Mention that Node.js 18 or later is required (#42).
