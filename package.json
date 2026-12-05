@@ -4,12 +4,12 @@
   "description": "MCP server for Strava API",
   "mcpName": "io.github.r-huijts/strava-mcp",
   "repository": {
-    "type": "git", 
-    "url": "https://github.com/r-huijts/strava-mcp"
+    "type": "git",
+    "url": "git+https://github.com/r-huijts/strava-mcp.git"
   },
   "main": "dist/server.js",
   "bin": {
-    "strava-mcp-server": "./dist/server.js"
+    "strava-mcp-server": "dist/server.js"
   },
   "type": "module",
   "files": [
