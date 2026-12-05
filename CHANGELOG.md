@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Fixed
+- Keep segment-effort IDs exact. `list-segment-efforts` and `get-segment-effort` no longer round IDs above 2^53, and `get-segment-effort` accepts the ID as a string so it can be copied back from the list (#56).
+
 ### Documentation
 - Note in the README that Strava requires a subscription for API access (#64).
 

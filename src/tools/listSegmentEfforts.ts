@@ -55,7 +55,7 @@ function formatSegmentEffort(effort: StravaDetailedSegmentEffort): string {
 // Tool definition
 export const listSegmentEffortsTool = {
     name: "list-segment-efforts",
-    description: "Lists the authenticated athlete's efforts on a specific segment, optionally filtering by date.",
+    description: "Lists the authenticated athlete's efforts on a specific segment, optionally filtering by date. Effort IDs are shown exactly and can be passed to get-segment-effort.",
     inputSchema: ListSegmentEffortsInputSchema,
     execute: async ({ segmentId, startDateLocal, endDateLocal, perPage }: ListSegmentEffortsInput) => {
         const token = process.env.STRAVA_ACCESS_TOKEN;
