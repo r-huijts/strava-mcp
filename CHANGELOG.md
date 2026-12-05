@@ -6,13 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
-### Fixed
-- Keep segment-effort IDs exact. `list-segment-efforts` and `get-segment-effort` no longer round IDs above 2^53, and `get-segment-effort` accepts the ID as a string so it can be copied back from the list (#56).
+### Security
+- Upgrade `zod` to `^4.6.7` to resolve GHSA-mrhx-c7xc-m3w5 and migrate Strava response schemas and validation error logging to Zod 4 (#77).
 
 ### Documentation
 - Note in the README that Strava requires a subscription for API access (#64).
 
 ### Fixed
+- Keep segment-effort IDs exact. `list-segment-efforts` and `get-segment-effort` no longer round IDs above 2^53, and `get-segment-effort` accepts the ID as a string so it can be copied back from the list (#56).
 - `explore-segments` keeps its `minCat` and `maxCat` climb-category filters when it retries after refreshing an expired access token; the retry used to drop them and return unfiltered segments.
 
 ## 1.3.0 - 2026-12-05
