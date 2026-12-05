@@ -19,6 +19,7 @@ export interface AuthResult {
  */
 export function startAuthServer(): Promise<AuthResult> {
     return new Promise((resolve) => {
+        // eslint-disable-next-line prefer-const -- assigned after timeout/finish closures capture it
         let server: http.Server;
         let resolved = false;
         
