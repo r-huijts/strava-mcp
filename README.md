@@ -286,6 +286,8 @@ Then point Claude to your local build:
 | "Star this segment" | Save to favorites |
 | "Show my efforts on [segment]" | Your attempts on a segment |
 
+> **Note:** Since September 1, 2026, Strava only serves segment exploration ("Find segments near [location]", the `explore-segments` tool) to apps with [Extended Access](https://developers.strava.com/). For other apps the tool returns a message saying so instead of a raw API error.
+
 ### Routes
 
 | What you can ask | What it does |

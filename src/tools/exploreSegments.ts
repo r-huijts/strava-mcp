@@ -21,10 +21,28 @@ const ExploreSegmentsInputSchema = z.object({
 
 type ExploreSegmentsInput = z.infer<typeof ExploreSegmentsInputSchema>;
 
+export const EXTENDED_ACCESS_URL = "https://developers.strava.com/";
+
+export const EXTENDED_ACCESS_MESSAGE =
+    "❌ Strava refused access to segment exploration. Since September 1, 2026, Strava only serves " +
+    "this endpoint (`segments/explore`) to apps with Extended Access, so it fails for apps on the " +
+    `Standard tier. To use this tool, apply for Extended Access through Strava's developer program: ${EXTENDED_ACCESS_URL}`;
+
+/**
+ * True when a `segments/explore` call failed with an authorization status (401 or 403).
+ * `handleApiError` reports a failed request as "Strava API Error in <context> (<status>): <message>".
+ */
+export function isExploreAccessDenied(error: unknown): boolean {
+    return error instanceof Error && /\((?:401|403)\):/.test(error.message);
+}
+
 // Export the tool definition directly
 export const exploreSegments = {
     name: "explore-segments",
-    description: "Searches for popular segments within a given geographical area.",
+    description:
+        "Searches for popular segments within a given geographical area. " +
+        "Note: since September 1, 2026, Strava only allows this for apps with Extended Access; " +
+        "other apps get an error explaining this.",
     inputSchema: ExploreSegmentsInputSchema,
     execute: async ({ bounds, activityType, minCat, maxCat }: ExploreSegmentsInput) => {
         const token = process.env.STRAVA_ACCESS_TOKEN;
@@ -46,7 +64,20 @@ export const exploreSegments = {
         try {
             console.error(`Exploring segments within bounds: ${bounds}...`);
             const athlete = await getAuthenticatedAthlete(token);
-            const response: StravaExplorerResponse = await fetchExploreSegments(token, bounds, activityType, minCat, maxCat);
+            let response: StravaExplorerResponse;
+            try {
+                response = await fetchExploreSegments(token, bounds, activityType, minCat, maxCat);
+            } catch (error) {
+                // Only the explore call itself: a 401 from the athlete lookup above is a token problem.
+                if (isExploreAccessDenied(error)) {
+                    console.error("explore-segments: Strava denied segments/explore (Extended Access required).");
+                    return {
+                        content: [{ type: "text" as const, text: EXTENDED_ACCESS_MESSAGE }],
+                        isError: true,
+                    };
+                }
+                throw error;
+            }
             console.error(`Found ${response.segments?.length ?? 0} segments.`);
 
             if (!response.segments || response.segments.length === 0) {
