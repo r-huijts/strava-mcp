@@ -1,7 +1,7 @@
 // import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"; // Removed
 import { z } from "zod";
 import { formatLocalDateTime } from "../formatters.js";
-import { formatStravaId } from "../ids.js";
+import { formatStravaId, stravaIdSchema } from "../ids.js";
 import {
     StravaDetailedSegmentEffort,
     getSegmentEffort as fetchSegmentEffort,
@@ -9,7 +9,7 @@ import {
 // import { formatDuration } from "../server.js"; // Removed, now local
 
 const GetSegmentEffortInputSchema = z.object({
-    effortId: z.number().int().positive().describe("The unique identifier of the segment effort to fetch.")
+    effortId: stravaIdSchema("The unique identifier of the segment effort to fetch. Copy it from list-segment-efforts.")
 });
 
 type GetSegmentEffortInput = z.infer<typeof GetSegmentEffortInputSchema>;
@@ -65,7 +65,7 @@ function formatSegmentEffort(effort: StravaDetailedSegmentEffort): string {
 // Tool definition
 export const getSegmentEffortTool = {
     name: "get-segment-effort",
-    description: "Fetches detailed information about a specific segment effort using its ID.",
+    description: "Fetches detailed information about a specific segment effort using its ID. Pass the effort ID exactly as shown by list-segment-efforts; large IDs must be strings so they are not rounded.",
     inputSchema: GetSegmentEffortInputSchema,
     execute: async ({ effortId }: GetSegmentEffortInput) => {
         const token = process.env.STRAVA_ACCESS_TOKEN;

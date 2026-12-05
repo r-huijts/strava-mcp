@@ -1,5 +1,6 @@
 import axios from "axios";
 import { z } from "zod";
+import { parseSegmentEffortResponse } from "./ids.js";
 
 // --- Axios Instance & Interceptor --- 
 // Create an Axios instance to apply interceptors globally for this client
@@ -312,7 +313,9 @@ const MetaActivitySchema = z.object({
 // --- Segment Effort Schema ---
 // Based on https://developers.strava.com/docs/reference/#api-models-DetailedSegmentEffort
 const DetailedSegmentEffortSchema = z.object({
-    id: z.number().int(),
+    // String, not number: segment efforts have no id_str, and the parser quotes
+    // this id so a 64-bit value is not rounded by JSON.parse.
+    id: z.string().regex(/^[1-9]\d*$/),
     activity: MetaActivitySchema,
     athlete: BaseAthleteSchema,
     segment: SummarySegmentSchema, // Reuse SummarySegmentSchema
@@ -966,7 +969,7 @@ export async function starSegment(accessToken: string, segmentId: number, starre
  * @returns A promise that resolves to the detailed segment effort data.
  * @throws Throws an error if the API request fails or the response format is unexpected.
  */
-export async function getSegmentEffort(accessToken: string, effortId: number): Promise<StravaDetailedSegmentEffort> {
+export async function getSegmentEffort(accessToken: string, effortId: string): Promise<StravaDetailedSegmentEffort> {
     if (!accessToken) {
         throw new Error("Strava access token is required.");
     }
@@ -976,10 +979,13 @@ export async function getSegmentEffort(accessToken: string, effortId: number): P
 
     try {
         const response = await stravaApi.get<unknown>(`segment_efforts/${effortId}`, {
-            headers: { Authorization: `Bearer ${accessToken}` }
+            headers: { Authorization: `Bearer ${accessToken}` },
+            // Keep the raw body. The default JSON parse would round a 64-bit effort id.
+            responseType: "text",
+            transformResponse: [parseSegmentEffortResponse],
         });
 
-        const validationResult = DetailedSegmentEffortSchema.safeParse(response.data);
+        const validationResult = DetailedSegmentEffortSchema.safeParse(parseSegmentEffortResponse(response.data));
 
         if (!validationResult.success) {
             console.error(`Strava API validation failed (getSegmentEffort: ${effortId}):`, validationResult.error);
@@ -1031,11 +1037,14 @@ export async function listSegmentEfforts(
     try {
         const response = await stravaApi.get<unknown>("segment_efforts", {
             headers: { Authorization: `Bearer ${accessToken}` },
-            params: queryParams
+            params: queryParams,
+            // Keep the raw body. The default JSON parse would round a 64-bit effort id.
+            responseType: "text",
+            transformResponse: [parseSegmentEffortResponse],
         });
 
         // Response is an array of DetailedSegmentEffort
-        const validationResult = z.array(DetailedSegmentEffortSchema).safeParse(response.data);
+        const validationResult = z.array(DetailedSegmentEffortSchema).safeParse(parseSegmentEffortResponse(response.data));
 
         if (!validationResult.success) {
             console.error(`Strava API validation failed (listSegmentEfforts: segment ${segmentId}):`, validationResult.error);
