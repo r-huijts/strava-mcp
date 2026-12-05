@@ -29,6 +29,7 @@ import { getAthleteShoesTool } from './tools/getAthleteShoes.js';
 import { getAllActivities } from './tools/getAllActivities.js';
 import { getActivityPhotosTool } from './tools/getActivityPhotos.js';
 import { getActivityKudoersTool } from './tools/getActivityKudoers.js';
+import { getGearTool } from './tools/getGear.js';
 import { getServerVersionTool } from "./tools/getServerVersion.js";
 import { connectStravaTool, disconnectStravaTool, checkStravaConnectionTool } from './tools/connectStrava.js';
 import { getSegmentLeaderboardTool } from './tools/getSegmentLeaderboard.js';
@@ -202,6 +203,14 @@ server.tool(
     getActivityKudoersTool.description,
     getActivityKudoersTool.inputSchema?.shape ?? {},
     getActivityKudoersTool.execute
+);
+
+// --- Register get-gear tool ---
+server.tool(
+    getGearTool.name,
+    getGearTool.description,
+    getGearTool.inputSchema?.shape ?? {},
+    getGearTool.execute
 );
 
 // --- Register get-server-version tool ---

@@ -254,6 +254,7 @@ Then point Claude to your local build:
 | "Get my Strava profile" | Shows your profile info |
 | "Update my weight to 72.5 kg" | Updates your athlete weight in Strava |
 | "What shoes do I have?" | Lists your shoes and usage distance |
+| "How many km are on the bike I rode in activity 12345?" | Shows one bike or pair of shoes by gear ID: brand, model, distance |
 | "What are my training zones?" | Shows HR and power zones |
 
 ### Activities

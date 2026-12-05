@@ -160,6 +160,23 @@ const SummaryGearSchema = z.object({
     distance: z.number(), // Distance in meters for the gear
 }).nullable().optional(); // Activity might not have gear or it might be null
 
+// Based on https://developers.strava.com/docs/reference/#api-models-DetailedGear
+// Fields past `distance` are optional: Strava leaves them null or omits them for some gear.
+const DetailedGearSchema = z.object({
+    id: z.string(), // "b12345" for bikes, "g12345" for shoes
+    resource_state: z.number().int(),
+    primary: z.boolean(),
+    name: z.string(),
+    distance: z.number(), // Meters
+    brand_name: z.string().nullish(),
+    model_name: z.string().nullish(),
+    frame_type: z.number().int().nullish(), // Bikes only
+    description: z.string().nullish(),
+    nickname: z.string().nullish(),
+    retired: z.boolean().nullish(),
+});
+export type StravaDetailedGear = z.infer<typeof DetailedGearSchema>;
+
 // --- Map Schema ---
 const MapSchema = z.object({
     id: z.string(),
@@ -1442,6 +1459,45 @@ export async function getActivityKudoers(
         return await handleApiError<StravaActivityKudoer[]>(error, `getActivityKudoers for ID ${activityId}`, async () => {
             const newToken = process.env.STRAVA_ACCESS_TOKEN!;
             return getActivityKudoers(newToken, activityId, page, perPage);
+        });
+    }
+}
+
+// --- Gear ---
+
+/**
+ * Fetches a single piece of gear (a bike or a pair of shoes) by its ID.
+ *
+ * @param accessToken - The Strava API access token.
+ * @param gearId - The gear ID, e.g. "b12345" for a bike or "g12345" for shoes.
+ * @returns A promise that resolves to the detailed gear data.
+ * @throws Throws an error if the API request fails or the response format is unexpected.
+ */
+export async function getGearById(accessToken: string, gearId: string): Promise<StravaDetailedGear> {
+    if (!accessToken) {
+        throw new Error("Strava access token is required.");
+    }
+    if (!gearId) {
+        throw new Error("Gear ID is required.");
+    }
+
+    try {
+        // Gear IDs are strings, so encode them to keep the request on the gear/{id} path.
+        const response = await stravaApi.get<unknown>(`gear/${encodeURIComponent(gearId)}`, {
+            headers: { Authorization: `Bearer ${accessToken}` }
+        });
+
+        const validationResult = DetailedGearSchema.safeParse(response.data);
+
+        if (!validationResult.success) {
+            console.error(`Strava API validation failed (getGearById: ${gearId}):`, validationResult.error);
+            throw new Error(`Invalid data format received from Strava API: ${validationResult.error.message}`);
+        }
+        return validationResult.data;
+    } catch (error) {
+        return await handleApiError<StravaDetailedGear>(error, `getGearById for ID ${gearId}`, async () => {
+            const newToken = process.env.STRAVA_ACCESS_TOKEN!;
+            return getGearById(newToken, gearId);
         });
     }
 }
