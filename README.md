@@ -119,7 +119,9 @@ Your credentials are saved locally at `~/.config/strava-mcp/config.json` and per
 
 ### Getting Your Strava API Credentials
 
-You need to create a free Strava API application (one-time setup):
+You need to create a Strava API application (one-time setup).
+
+> **Note:** Strava requires a Strava subscription for API access (Standard tier): for new developers since June 1, 2026, and for existing developers since June 30, 2026. Without a subscription, Strava won't let you create an API application or keep using one, so this server can't connect. Running the server with your own API application for your own data counts as a "direct integration", which is not affected by Strava's restrictions on intermediary platforms, but it still needs the subscription. See [Strava's announcement](https://communityhub.strava.com/insider-journal-9/an-update-to-our-developer-program-13428).
 
 1. Go to [strava.com/settings/api](https://www.strava.com/settings/api)
 2. Click "Create an App" (or view your existing app)

@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Documentation
+- Note in the README that Strava requires a subscription for API access (#64).
+
 ## 1.3.0 - 2026-12-05
 
 ### Added
