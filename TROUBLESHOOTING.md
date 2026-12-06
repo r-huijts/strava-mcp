@@ -41,7 +41,7 @@ Test if the package works:
 npx -y @r-huijts/strava-mcp-server
 ```
 
-You should see: "Starting Strava MCP Server v1.3.0..."
+You should see: "Starting Strava MCP Server v1.4.0..."
 
 ## Step 5: Check Claude Desktop Logs
 
