@@ -379,6 +379,10 @@ Then point Claude to your local build:
 
 - Strava only serves segment exploration to apps with Extended Access since September 1, 2026. Other tools are not affected.
 
+### Sharing logs in an issue
+
+- Logs can contain personal data, such as activity names and locations. Before you paste a log into a GitHub issue, check it and remove anything you do not want to share. Never share your client secret, access token or refresh token.
+
 ### Errors after the package name change
 
 - See [TROUBLESHOOTING.md](TROUBLESHOOTING.md) if you get a `JSONRPC.ProtocolTransportError` after switching from `strava-mcp-server` to `@r-huijts/strava-mcp-server`.

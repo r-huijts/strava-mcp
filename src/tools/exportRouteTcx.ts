@@ -2,6 +2,7 @@ import { z } from "zod";
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { exportRouteTcx as fetchTcxData } from "../stravaClient.js";
+import { describeError } from '../errorLog.js';
 
 // Define the input schema for the tool
 const ExportRouteTcxInputSchema = z.object({
@@ -65,7 +66,7 @@ export const exportRouteTcx = {
 
         } catch (err: any) {
             // Handle potential errors during directory creation/check or file writing
-            console.error(`Error in export-route-tcx tool for route ${routeId}:`, err);
+            console.error(`Error in export-route-tcx tool for route ${routeId}:`, describeError(err));
             let userMessage = `❌ Error exporting route ${routeId} as TCX: ${err.message}`;
              if (err.code === 'EACCES') {
                  userMessage = `❌ Error: No write permission for ROUTE_EXPORT_PATH directory (${exportDir}).`;

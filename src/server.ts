@@ -36,6 +36,7 @@ import { getSegmentLeaderboardTool } from './tools/getSegmentLeaderboard.js';
 import { updateAthleteWeightTool } from "./tools/updateAthleteWeight.js";
 import { getActivityCommentsTool } from './tools/getActivityComments.js';
 import { loadConfig } from './config.js';
+import { describeError } from './errorLog.js';
 
 // Import the actual client function
 // import {
@@ -313,7 +314,7 @@ async function startServer() {
     await server.connect(transport);
         console.error(`${SERVER_NAME} v${serverVersion} connected via Stdio. Tools registered.`);
   } catch (error) {
-    console.error("Failed to start server:", error);
+    console.error("Failed to start server:", describeError(error));
     process.exit(1);
   }
 }
