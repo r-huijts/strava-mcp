@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Security
+- Write `~/.config/strava-mcp/config.json` with mode `0600` and create its folder with mode `0700`, so other users on the same computer cannot read the client secret and tokens. A file or folder left by an earlier version is tightened the next time the config is saved (#86).
+
 ### Documentation
 - Move the contributing guide out of the collapsed developer section, and state that AI tools are welcome as long as contributors take responsibility for what they submit.
 - Update the README: compare this server with Strava's official connector, fix the Claude Code command, explain the `ROUTE_EXPORT_PATH` setting, correct the config priority and tool count, replace examples that need Extended Access, and expand the contributing guide. Make `TROUBLESHOOTING.md` a general page.
