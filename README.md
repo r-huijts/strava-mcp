@@ -436,7 +436,11 @@ The compact format includes comprehensive metadata (units, descriptions, statist
 
 The server implements the Model Context Protocol (MCP) and exposes 30 tools for Strava API v3. See the source code in `src/tools/` for implementation details.
 
-### Contributing
+</details>
+
+---
+
+## Contributing
 
 Contributions are welcome! New here? Issues labelled [`good first issue`](https://github.com/r-huijts/strava-mcp/labels/good%20first%20issue) are a good place to start.
 
@@ -445,8 +449,6 @@ Contributions are welcome! New here? Issues labelled [`good first issue`](https:
 3. Run `npm run build`, `npm run lint` and `npm test` before you open the pull request.
 4. Never put tokens, client secrets or other credentials in code, tests or logs.
 5. AI tools are welcome. You are responsible for what you submit: review and test the changes yourself, make sure you understand them, and mention in the pull request that you used AI.
-
-</details>
 
 ---
 
