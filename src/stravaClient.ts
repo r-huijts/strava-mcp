@@ -1612,8 +1612,8 @@ const CommentAthleteSchema = z.object({
 });
 
 const CommentSchema = z.object({
-    id: z.number().int(),
-    activity_id: z.number().int(),
+    id: StravaResponseIdSchema,
+    activity_id: StravaResponseIdSchema,
     text: z.string(),
     athlete: CommentAthleteSchema,
     created_at: z.string().datetime(),

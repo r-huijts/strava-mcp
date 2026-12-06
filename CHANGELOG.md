@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Note in the README that Strava requires a subscription for API access (#64).
 
 ### Fixed
+- `get-activity-comments` no longer fails validation when Strava returns an activity or comment ID above 2^53 under Zod 4.
 - Keep segment-effort IDs exact. `list-segment-efforts` and `get-segment-effort` no longer round IDs above 2^53, and `get-segment-effort` accepts the ID as a string so it can be copied back from the list (#56).
 - `explore-segments` keeps its `minCat` and `maxCat` climb-category filters when it retries after refreshing an expired access token; the retry used to drop them and return unfiltered segments.
 
