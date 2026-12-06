@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Added
+- Show the athlete's FTP in `get-athlete-profile` (#88).
+
 ### Security
 - Write `~/.config/strava-mcp/config.json` with mode `0600` and create its folder with mode `0700`, so other users on the same computer cannot read the client secret and tokens. A file or folder left by an earlier version is tightened the next time the config is saved (#86).
 - Harden the local setup server that `connect-strava` starts: it now listens on `127.0.0.1` only, refuses requests for other host names, and requires a per-session token for the setup form and the reset link, so other devices on the network and other web pages cannot change the saved credentials.
