@@ -25,13 +25,19 @@ stravaApi.interceptors.request.use(config => {
 });
 // ----------------------------------
 
+// Strava 64-bit IDs rounded by JSON.parse exceed Number.MAX_SAFE_INTEGER,
+// which Zod 4's z.number().int() rejects; exact values are carried in id_str.
+const StravaResponseIdSchema = z.number().refine(Number.isInteger, {
+    message: "Expected integer",
+});
+
 // Define the expected structure of a Strava activity (add more fields as needed)
 const StravaActivitySchema = z.object({
-    id: z.number().int().optional(), // Include ID for recent activities
+    id: StravaResponseIdSchema.optional(), // Include ID for recent activities
     id_str: z.string().nullish(), // Same ID as a string; exact for 64-bit IDs
     name: z.string(),
     distance: z.number(),
-    start_date: z.string().datetime(),
+    start_date: z.iso.datetime(),
     // Keep commonly used fields so downstream filters/formatters work.
     // Note: Zod strips unknown keys by default.
     type: z.string().optional(),
@@ -44,7 +50,7 @@ const StravaActivitiesResponseSchema = z.array(StravaActivitySchema);
 
 // Define the expected structure for the Authenticated Athlete response
 const BaseAthleteSchema = z.object({
-    id: z.number().int(),
+    id: StravaResponseIdSchema,
     id_str: z.string().nullish(), // Same ID as a string; exact for 64-bit IDs
     resource_state: z.number().int(),
 });
@@ -58,10 +64,10 @@ const DetailedAthleteSchema = BaseAthleteSchema.extend({
     sex: z.enum(["M", "F"]).nullable(),
     premium: z.boolean(),
     summit: z.boolean(),
-    created_at: z.string().datetime(),
-    updated_at: z.string().datetime(),
-    profile_medium: z.string().url(),
-    profile: z.string().url(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime(),
+    profile_medium: z.url(),
+    profile: z.url(),
     weight: z.number().optional().nullable(),
     measurement_preference: z.enum(["feet", "meters"]).optional().nullable(),
     bikes: z.array(z.object({
@@ -88,8 +94,8 @@ export type StravaAthlete = z.infer<typeof DetailedAthleteSchema>;
 const SummaryAthleteSchema = BaseAthleteSchema.extend({
     firstname: z.string().optional(),
     lastname: z.string().optional(),
-    profile_medium: z.string().url().optional(),
-    profile: z.string().url().optional(),
+    profile_medium: z.url().optional(),
+    profile: z.url().optional(),
 }).passthrough();
 export type StravaSummaryAthlete = z.infer<typeof SummaryAthleteSchema>;
 
@@ -97,8 +103,8 @@ const ActivityKudoerSchema = z.object({
     resource_state: z.number().int(),
     firstname: z.string().optional(),
     lastname: z.string().optional(),
-    profile_medium: z.string().url().optional(),
-    profile: z.string().url().optional(),
+    profile_medium: z.url().optional(),
+    profile: z.url().optional(),
 }).passthrough();
 export type StravaActivityKudoer = z.infer<typeof ActivityKudoerSchema>;
 
@@ -135,9 +141,9 @@ const SummaryClubSchema = z.object({
     id: z.number().int(),
     resource_state: z.number().int(),
     name: z.string(),
-    profile_medium: z.string().url(),
-    cover_photo: z.string().url().nullable(),
-    cover_photo_small: z.string().url().nullable(),
+    profile_medium: z.url(),
+    cover_photo: z.url().nullable(),
+    cover_photo_small: z.url().nullable(),
     sport_type: z.string(), // cycling, running, triathlon, other
     activity_types: z.array(z.string()), // More specific types
     city: z.string(),
@@ -206,8 +212,8 @@ const SummarySegmentSchema = z.object({
 });
 
 const DetailedSegmentSchema = SummarySegmentSchema.extend({
-    created_at: z.string().datetime(),
-    updated_at: z.string().datetime(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime(),
     total_elevation_gain: z.number().optional().nullable(),
     map: MapSchema, // Now defined above
     effort_count: z.number().int(),
@@ -246,7 +252,7 @@ export type StravaExplorerResponse = z.infer<typeof ExplorerResponseSchema>;
 // --- Detailed Activity Schema ---
 // Based on https://developers.strava.com/docs/reference/#api-models-DetailedActivity
 const DetailedActivitySchema = z.object({
-    id: z.number().int(),
+    id: StravaResponseIdSchema,
     id_str: z.string().nullish(), // Same ID as a string; exact for 64-bit IDs
     resource_state: z.number().int(), // Should be 3 for detailed
     athlete: BaseAthleteSchema, // Contains athlete ID
@@ -257,8 +263,8 @@ const DetailedActivitySchema = z.object({
     total_elevation_gain: z.number().optional(),
     type: z.string(), // e.g., "Run", "Ride"
     sport_type: z.string(),
-    start_date: z.string().datetime(),
-    start_date_local: z.string().datetime(),
+    start_date: z.iso.datetime(),
+    start_date_local: z.iso.datetime(),
     timezone: z.string(),
     start_latlng: z.array(z.number()).nullable(),
     end_latlng: z.array(z.number()).nullable(),
@@ -304,7 +310,7 @@ export type StravaDetailedActivity = z.infer<typeof DetailedActivitySchema>;
 // --- Meta Schemas ---
 // Based on https://developers.strava.com/docs/reference/#api-models-MetaActivity
 const MetaActivitySchema = z.object({
-    id: z.number().int(),
+    id: StravaResponseIdSchema,
     id_str: z.string().nullish(), // Not in Strava's MetaActivity model today; kept if it is ever sent
 });
 
@@ -322,8 +328,8 @@ const DetailedSegmentEffortSchema = z.object({
     name: z.string(), // Segment name
     elapsed_time: z.number().int(), // seconds
     moving_time: z.number().int(), // seconds
-    start_date: z.string().datetime(),
-    start_date_local: z.string().datetime(),
+    start_date: z.iso.datetime(),
+    start_date_local: z.iso.datetime(),
     distance: z.number(), // meters
     start_index: z.number().int().optional().nullable(),
     end_index: z.number().int().optional().nullable(),
@@ -345,12 +351,12 @@ const RouteSchema = z.object({
     description: z.string().nullable(),
     distance: z.number(), // meters
     elevation_gain: z.number().nullable(), // meters
-    id: z.number().int(),
+    id: StravaResponseIdSchema,
     id_str: z.string(),
     map: MapSchema, // Reuse MapSchema
     map_urls: z.object({ // Assuming structure based on context
-        retina_url: z.string().url().optional().nullable(),
-        url: z.string().url().optional().nullable(),
+        retina_url: z.url().optional().nullable(),
+        url: z.url().optional().nullable(),
     }).optional().nullable(),
     name: z.string(),
     private: z.boolean(),
@@ -358,8 +364,8 @@ const RouteSchema = z.object({
     starred: z.boolean(),
     sub_type: z.number().int(), // 1 for "road", 2 for "mtb", 3 for "cx", 4 for "trail", 5 for "mixed"
     type: z.number().int(), // 1 for "ride", 2 for "run"
-    created_at: z.string().datetime(),
-    updated_at: z.string().datetime(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime(),
     estimated_moving_time: z.number().int().optional().nullable(), // seconds
     segments: z.array(SummarySegmentSchema).optional().nullable(), // Array of segments within the route
     timestamp: z.number().int().optional().nullable(), // Added based on common patterns
@@ -1207,7 +1213,7 @@ export async function exportRouteTcx(accessToken: string, routeId: string): Prom
 const PhotoSchema = z.object({
     id: z.number().int().nullable().optional(), // Photo ID (may be null for some sources)
     unique_id: z.string().nullable().optional(), // Unique identifier
-    urls: z.record(z.string()).optional(), // Maps size names (e.g., "100", "600", "1800") to URLs
+    urls: z.record(z.string(), z.string()).optional(), // Maps size names (e.g., "100", "600", "1800") to URLs
     source: z.number().int().optional(), // 1 = Strava, 2 = Instagram
     uploaded_at: z.string().optional().nullable(),
     created_at: z.string().optional().nullable(),
@@ -1226,7 +1232,7 @@ const PhotoSchema = z.object({
         light_url: z.string().optional(),
         dark_url: z.string().optional(),
     }).nullable().optional(),
-    sizes: z.record(z.array(z.number())).optional(), // Maps size names to [width, height]
+    sizes: z.record(z.string(), z.array(z.number())).optional(), // Maps size names to [width, height]
     cursor: z.any().nullable().optional(), // Pagination cursor
 });
 
@@ -1243,8 +1249,8 @@ const LapSchema = z.object({
     athlete: BaseAthleteSchema, // Reusing BaseAthleteSchema for {id, resource_state}
     elapsed_time: z.number().int(), // In seconds
     moving_time: z.number().int(), // In seconds
-    start_date: z.string().datetime(),
-    start_date_local: z.string().datetime(),
+    start_date: z.iso.datetime(),
+    start_date_local: z.iso.datetime(),
     distance: z.number(), // In meters
     start_index: z.number().int().optional().nullable(), // Index in the activity stream
     end_index: z.number().int().optional().nullable(), // Index in the activity stream
@@ -1406,7 +1412,7 @@ export async function getActivityPhotos(
         const validationResult = StravaPhotosResponseSchema.safeParse(response.data);
 
         if (!validationResult.success) {
-            console.error(`Strava API validation failed (getActivityPhotos: ${activityId}):`, JSON.stringify(validationResult.error.errors, null, 2));
+            console.error(`Strava API validation failed (getActivityPhotos: ${activityId}):`, JSON.stringify(validationResult.error.issues, null, 2));
             throw new Error(`Invalid data format received from Strava API: ${validationResult.error.message}`);
         }
 
@@ -1459,7 +1465,7 @@ export async function getActivityKudoers(
         const validationResult = StravaActivityKudoersResponseSchema.safeParse(response.data);
 
         if (!validationResult.success) {
-            console.error(`Strava API validation failed (getActivityKudoers: ${activityId}):`, JSON.stringify(validationResult.error.errors, null, 2));
+            console.error(`Strava API validation failed (getActivityKudoers: ${activityId}):`, JSON.stringify(validationResult.error.issues, null, 2));
             throw new Error(`Invalid data format received from Strava API: ${validationResult.error.message}`);
         }
 
