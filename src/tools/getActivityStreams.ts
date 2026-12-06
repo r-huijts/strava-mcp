@@ -430,6 +430,11 @@ export const getActivityStreamsTool = {
             let wasDownsampled = false;
             let originalPoints = totalPoints;
 
+            // Normalized power is a 30-SECOND window, so it needs the time stream: 30 data
+            // points are only 30 seconds when the stream has one point per second (#94).
+            // Without a time stream the value cannot be computed correctly, so it is left out.
+            const timeStream = streams.find(stream => stream.type === 'time');
+
             // Generate stream statistics on the ORIGINAL data (before downsampling)
             // so that summary_only mode always reflects the full activity
             const streamStats: Record<string, any> = {};
@@ -458,11 +463,15 @@ export const getActivityStreamsTool = {
                     case 'watts': {
                         const powerData = data as number[];
                         if (powerData.length > 0) {
+                            const timeData = Array.isArray(timeStream?.data)
+                                ? (timeStream!.data as number[])
+                                : undefined;
+                            const normalizedPower = calculateNormalizedPower(powerData, timeData);
                             stats = {
                                 ...stats,
                                 max: Math.max(...powerData),
                                 avg: Math.round(powerData.reduce((a, b) => a + b, 0) / powerData.length),
-                                normalized_power: calculateNormalizedPower(powerData)
+                                ...(normalizedPower !== null ? { normalized_power: normalizedPower } : {})
                             };
                         }
                         break;
@@ -696,24 +705,67 @@ export const getActivityStreamsTool = {
     }
 };
 
-// Helper function to calculate normalized power
-function calculateNormalizedPower(powerData: number[]): number {
-    if (powerData.length < 30) return 0;
-    
-    // 30-second moving average
-    const windowSize = 30;
-    const movingAvg = [];
-    for (let i = windowSize - 1; i < powerData.length; i++) {
-        const window = powerData.slice(i - windowSize + 1, i + 1);
-        const avg = window.reduce((a, b) => a + b, 0) / windowSize;
-        movingAvg.push(Math.pow(avg, 4));
+// Resample power to one sample per second, by linear interpolation between the recorded
+// points, so that a 30-sample window is 30 seconds of elapsed time whatever the stream
+// resolution is. Returns null when there is not enough elapsed time to build a window.
+function resampleTo1Hz(powerData: number[], timeData: number[]): number[] | null {
+    const points = powerData
+        .map((power, index) => ({ power, time: timeData[index]! }))
+        .filter(point => Number.isFinite(point.power) && Number.isFinite(point.time))
+        .sort((a, b) => a.time - b.time);
+
+    if (points.length < 2) return null;
+
+    const start = points[0]!.time;
+    const end = points[points.length - 1]!.time;
+    if (end - start < 30) return null;
+
+    const samples: number[] = [];
+    let cursor = 0;
+    for (let second = Math.ceil(start); second <= end; second++) {
+        while (cursor < points.length - 2 && points[cursor + 1]!.time < second) cursor++;
+        const before = points[cursor]!;
+        const after = points[cursor + 1]!;
+        if (after.time === before.time) {
+            samples.push(before.power);
+            continue;
+        }
+        const ratio = (second - before.time) / (after.time - before.time);
+        samples.push(before.power + (after.power - before.power) * ratio);
     }
-    
-    // Calculate normalized power
+
+    return samples;
+}
+
+// Normalized power: the fourth-power mean of a 30-second rolling average. The window is
+// measured on the time stream when it is available, so a low or medium resolution stream
+// no longer stretches it into a longer interval (#94). Returns null when the time stream
+// is missing or too short, so callers can leave the value out instead of reporting a
+// number that was computed over 30 data points.
+export function calculateNormalizedPower(powerData: number[], timeData?: number[]): number | null {
+    if (powerData.length === 0) return null;
+
+    const series = timeData && timeData.length === powerData.length
+        ? resampleTo1Hz(powerData, timeData)
+        : null;
+    if (!series) return null;
+    if (series.length < 30) return 0;
+
+    // 30-second moving average, one sample per second
+    const windowSize = 30;
+    const movingAvg: number[] = [];
+    for (let i = windowSize - 1; i < series.length; i++) {
+        let sum = 0;
+        for (let j = i - windowSize + 1; j <= i; j++) {
+            sum += series[j]!;
+        }
+        movingAvg.push(Math.pow(sum / windowSize, 4));
+    }
+
     const avgPower = Math.pow(
         movingAvg.reduce((a, b) => a + b, 0) / movingAvg.length,
         0.25
     );
-    
+
     return Math.round(avgPower);
-} 
+}
