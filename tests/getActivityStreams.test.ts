@@ -2,7 +2,8 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { 
     formatStreamDataCompact, 
     formatStreamDataVerbose, 
-    downsampleStream, 
+    downsampleStream,
+    downsampleStreams,
     calculateOptimalChunkSize,
     getActivityStreamsTool 
 } from "../src/tools/getActivityStreams.js";
@@ -124,6 +125,45 @@ describe('downsampleStream', () => {
         expect(result.length).toBeLessThanOrEqual(100);
         expect(Array.isArray(result[0])).toBe(true);
         expect(result[0]).toHaveLength(2);
+    });
+});
+
+describe('downsampleStreams', () => {
+    it('keeps streams aligned, preserves the last point and keeps peaks', () => {
+        const n = 1000;
+        // Time in seconds at 2s sampling, so time value and array index differ
+        const timeData = Array.from({ length: n }, (_, i) => i * 2);
+        // Flat heart rate with one spike at index 506, next to a sampled index (~505)
+        const hrData = Array.from({ length: n }, (_, i) => (i === 506 ? 200 : 100));
+        const cadenceData = Array.from({ length: n }, (_, i) => 80 + (i % 10));
+        const [time, hr, cad] = downsampleStreams(
+            [createMockStream('time', timeData), createMockStream('heartrate', hrData), createMockStream('cadence', cadenceData)],
+            100
+        );
+
+        expect(time!.data.length).toBe(100);
+        expect(hr!.data.length).toBe(100);
+        expect(cad!.data.length).toBe(100);
+        expect(time!.data[time!.data.length - 1]).toBe(n * 2 - 2);
+        // Item i of every stream must come from the same original sample
+        time!.data.forEach((sec: number, i: number) => {
+            expect(hr!.data[i]).toBe(hrData[sec / 2]);
+            expect(cad!.data[i]).toBe(cadenceData[sec / 2]);
+        });
+        // The heart rate spike is kept
+        expect(hr!.data).toContain(200);
+    });
+
+    it('maps a stream of a different length proportionally and keeps its length', () => {
+        const timeData = Array.from({ length: 1000 }, (_, i) => i);
+        const shortData = Array.from({ length: 500 }, (_, i) => i);
+        const [time, short] = downsampleStreams(
+            [createMockStream('time', timeData), createMockStream('watts', shortData)],
+            100
+        );
+
+        expect(short!.data.length).toBe(time!.data.length);
+        expect(short!.data[short!.data.length - 1]).toBe(499);
     });
 });
 
