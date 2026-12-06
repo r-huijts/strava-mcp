@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Added
+- Show the athlete's FTP in `get-athlete-profile` (#88).
+
 ### Security
 - Write `~/.config/strava-mcp/config.json` with mode `0600` and create its folder with mode `0700`, so other users on the same computer cannot read the client secret and tokens. A file or folder left by an earlier version is tightened the next time the config is saved (#86).
 
