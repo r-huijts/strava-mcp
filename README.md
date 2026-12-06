@@ -444,6 +444,7 @@ Contributions are welcome! New here? Issues labelled [`good first issue`](https:
 2. Keep the pull request focused on one change, and add tests for it.
 3. Run `npm run build`, `npm run lint` and `npm test` before you open the pull request.
 4. Never put tokens, client secrets or other credentials in code, tests or logs.
+5. AI tools are welcome. You are responsible for what you submit: review and test the changes yourself, make sure you understand them, and mention in the pull request that you used AI.
 
 </details>
 
