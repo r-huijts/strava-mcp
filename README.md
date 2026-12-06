@@ -272,6 +272,7 @@ Then point Claude to your local build:
 | "Check my Strava connection" | Shows connection status |
 | "Disconnect my Strava account" | Unlinks Strava and clears stored tokens |
 | "Get my Strava profile" | Shows your profile info |
+| "What's my FTP?" | Shows your Functional Threshold Power (FTP) in your athlete profile |
 | "Update my weight to 72.5 kg" | Updates your athlete weight in Strava |
 | "What shoes do I have?" | Lists your shoes and usage distance |
 | "How many km are on the bike I rode in activity 12345?" | Shows one bike or pair of shoes by gear ID: brand, model, distance |

@@ -69,6 +69,7 @@ const DetailedAthleteSchema = BaseAthleteSchema.extend({
     profile_medium: z.url(),
     profile: z.url(),
     weight: z.number().optional().nullable(),
+    ftp: z.number().int().optional().nullable(),
     measurement_preference: z.enum(["feet", "meters"]).optional().nullable(),
     bikes: z.array(z.object({
         id: z.string(),
