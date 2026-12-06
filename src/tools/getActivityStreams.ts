@@ -705,9 +705,28 @@ export const getActivityStreamsTool = {
     }
 };
 
+// A jump in the time stream longer than this many seconds is treated as a pause, not as
+// the spacing of a downsampled stream: Strava does not add zero-power points while the
+// athlete is stopped, so a cafe stop shows up as one long jump between two recorded points.
+const PAUSE_GAP_SECONDS = 10;
+
+function medianInterval(points: { time: number }[]): number {
+    const intervals: number[] = [];
+    for (let i = 1; i < points.length; i++) {
+        intervals.push(points[i]!.time - points[i - 1]!.time);
+    }
+    intervals.sort((a, b) => a - b);
+    const middle = Math.floor(intervals.length / 2);
+    return intervals.length % 2 === 1
+        ? intervals[middle]!
+        : (intervals[middle - 1]! + intervals[middle]!) / 2;
+}
+
 // Resample power to one sample per second, by linear interpolation between the recorded
 // points, so that a 30-sample window is 30 seconds of elapsed time whatever the stream
-// resolution is. Returns null when there is not enough elapsed time to build a window.
+// resolution is. Seconds inside a pause are filled with 0, because interpolating across a
+// stop would report the athlete as riding at the power either side of it.
+// Returns null when there is not enough elapsed time to build a window.
 function resampleTo1Hz(powerData: number[], timeData: number[]): number[] | null {
     const points = powerData
         .map((power, index) => ({ power, time: timeData[index]! }))
@@ -720,12 +739,22 @@ function resampleTo1Hz(powerData: number[], timeData: number[]): number[] | null
     const end = points[points.length - 1]!.time;
     if (end - start < 30) return null;
 
+    // A low-resolution stream is spaced far apart on purpose, so a pause is a jump that is
+    // much longer than the stream's own spacing rather than any jump of a few seconds.
+    const gapLimit = Math.max(PAUSE_GAP_SECONDS, 3 * medianInterval(points));
+
     const samples: number[] = [];
     let cursor = 0;
     for (let second = Math.ceil(start); second <= end; second++) {
         while (cursor < points.length - 2 && points[cursor + 1]!.time < second) cursor++;
         const before = points[cursor]!;
         const after = points[cursor + 1]!;
+        if (after.time - before.time > gapLimit) {
+            if (second === before.time) samples.push(before.power);
+            else if (second === after.time) samples.push(after.power);
+            else samples.push(0);
+            continue;
+        }
         if (after.time === before.time) {
             samples.push(before.power);
             continue;
@@ -749,7 +778,6 @@ export function calculateNormalizedPower(powerData: number[], timeData?: number[
         ? resampleTo1Hz(powerData, timeData)
         : null;
     if (!series) return null;
-    if (series.length < 30) return 0;
 
     // 30-second moving average, one sample per second
     const windowSize = 30;

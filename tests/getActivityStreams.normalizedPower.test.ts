@@ -54,6 +54,27 @@ describe('normalized power window (#94)', () => {
         expect(statistics.watts.normalized_power).toBe(241);
     });
 
+    it('does not interpolate across a pause in the time stream', async () => {
+        // 120 s at 250 W, a three-minute stop, then 120 s at 250 W. Strava records no points
+        // during the stop, so those seconds count as zero power and the value is 210 W.
+        // Interpolating across the gap would report 250 W.
+        const time = [
+            ...Array.from({ length: 120 }, (_, i) => i),
+            ...Array.from({ length: 120 }, (_, i) => 300 + i)
+        ];
+        const watts = new Array(240).fill(250);
+        const statistics = await summaryStatistics([createMockStream('time', time), createMockStream('watts', watts)]);
+        expect(statistics.watts.normalized_power).toBe(210);
+    });
+
+    it('does not read the wide spacing of a low resolution stream as pauses', async () => {
+        // 90 minutes sampled every 54 s, as `low` resolution does, at a constant 200 W.
+        const time = Array.from({ length: 101 }, (_, i) => i * 54);
+        const watts = new Array(101).fill(200);
+        const statistics = await summaryStatistics([createMockStream('time', time), createMockStream('watts', watts)]);
+        expect(statistics.watts.normalized_power).toBe(200);
+    });
+
     it('leaves the value out when the time stream is missing', async () => {
         const watts = new Array(600).fill(200);
         const statistics = await summaryStatistics([createMockStream('watts', watts)]);
