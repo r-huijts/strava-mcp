@@ -52,6 +52,19 @@ describe("getActivityCommentsTool", () => {
         expect(result.content[0].text).toContain("Bob Jones");
     });
 
+    it("accepts a comment whose activity_id exceeds the safe integer range", async () => {
+        // JSON.parse rounds a 64-bit activity_id; Zod 4's .int() would reject it.
+        const bigId = JSON.parse('{"v": 17350823547890351160}').v;
+        vi.spyOn(stravaApi, "get").mockResolvedValue({
+            data: [{ ...mockComments[0], id: bigId, activity_id: bigId }],
+        } as any);
+
+        const result = await getActivityCommentsTool.execute({ id: "17350823547890351160" });
+
+        expect(result.isError).toBeFalsy();
+        expect(result.content[0].text).toContain("Great ride!");
+    });
+
     it("handles no comments", async () => {
         vi.spyOn(stravaApi, "get").mockResolvedValue({ data: [] } as any);
 
