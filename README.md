@@ -4,6 +4,10 @@
 
 Connect Claude to your Strava account and ask questions in plain English: "How far did I run this month?", "Analyze my last ride", or "Show me my fastest segments."
 
+[![npm version](https://img.shields.io/npm/v/@r-huijts/strava-mcp-server)](https://www.npmjs.com/package/@r-huijts/strava-mcp-server)
+[![npm downloads](https://img.shields.io/npm/dm/@r-huijts/strava-mcp-server)](https://www.npmjs.com/package/@r-huijts/strava-mcp-server)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 [![MseeP.ai Security Assessment Badge](https://mseep.net/pr/r-huijts-strava-mcp-badge.png)](https://mseep.ai/app/r-huijts-strava-mcp)
 
 <a href="https://glama.ai/mcp/servers/@r-huijts/strava-mcp">
@@ -31,7 +35,7 @@ Once connected, just talk to Claude like you're talking to a friend who has acce
 > "What was my average pace for each lap in my interval training?"
 
 ### 🗺️ Explore Routes & Segments
-> "What are the most popular cycling segments near Central Park?"
+> "How have my times on my starred climbs changed this year?"
 > 
 > "Show me my starred segments"
 > 
@@ -43,6 +47,18 @@ Once connected, just talk to Claude like you're talking to a friend who has acce
 > "How does my current fitness compare to last month?"
 > 
 > "Give me a summary of my cycling performance this year"
+
+---
+
+## How Is This Different From Strava's Official Connector?
+
+Since June 2026, Strava offers its own [MCP connector](https://support.strava.com/en-us/articles/15401531-strava-mcp-connector) for subscribers. It is hosted by Strava and gives read-only access from Claude and Gemini. If that covers what you need, it is the simplest option.
+
+Use this server if you want to:
+- run an open-source server yourself, on your own machine, with your own Strava API application;
+- use it with any MCP client, not only Claude or Gemini;
+- make changes, such as starring segments or updating your weight;
+- export routes as GPX or TCX files.
 
 ---
 
@@ -71,13 +87,13 @@ Add this to the file:
 
 ### Step 1 (alternative): Add to Claude Code
 
-You can add this MCP server to claude code with the following command:
+Add the server to Claude Code with this command:
 
-```
-claude mcp add --transport stdio strava -- npx @r-huijts/strava-mcp-server
+```bash
+claude mcp add --transport stdio strava -- npx -y @r-huijts/strava-mcp-server
 ```
 
-You can confirm successful instalation as follows:
+Check that it is connected:
 
 ```
 % claude mcp list
@@ -88,7 +104,7 @@ strava: npx @r-huijts/strava-mcp-server - ✓ Connected
 
 ### Step 2: Restart Claude Desktop
 
-Close and reopen Claude Desktop to load the new configuration.
+Close and reopen Claude Desktop to load the new configuration. (Claude Code users can skip this step.)
 
 ### Step 3: Connect Your Strava
 
@@ -232,17 +248,17 @@ Then point Claude to your local build:
 > 
 > Your power-to-heart-rate ratio suggests good aerobic efficiency...
 
-### Finding New Routes
+### Segment Progress
 
-> **You**: Find me some challenging cycling climbs near Boulder, Colorado
+> **You**: How have my times on my starred climbs changed this year?
 >
-> **Claude**: Here are popular climbing segments near Boulder:
+> **Claude**: Here are your efforts on your three starred climbs this year:
 > 
-> 1. **Flagstaff Road** - 5.2km, 6.8% avg grade
-> 2. **Sunshine Canyon** - 3.8km, 7.2% avg grade  
-> 3. **Left Hand Canyon** - 8.1km, 4.5% avg grade
+> 1. **Hill Road Climb** - best 14:32 in June, down from 15:48 in March
+> 2. **Reservoir Wall** - best 6:05 in August, 21 seconds faster than in April
+> 3. **Forest Ascent** - 4 efforts, all between 9:40 and 9:55
 > 
-> Want me to star any of these so you can find them easily later?
+> Your biggest gain is on Hill Road. Want a breakdown of your power and heart rate on your fastest effort?
 
 ---
 
@@ -303,17 +319,25 @@ Then point Claude to your local build:
 | "Export [route] as GPX" | Download for GPS devices |
 | "Export [route] as TCX" | Download for GPS devices |
 
+> **Note:** Route export saves files to the folder in `ROUTE_EXPORT_PATH`. The folder must exist. With the `npx` setup, set it in your Claude config:
+>
+> ```json
+> {
+>   "mcpServers": {
+>     "strava": {
+>       "command": "npx",
+>       "args": ["-y", "@r-huijts/strava-mcp-server"],
+>       "env": { "ROUTE_EXPORT_PATH": "/Users/you/strava-exports" }
+>     }
+>   }
+> }
+> ```
+
 ### Clubs
 
 | What you can ask | What it does |
 |------------------|--------------|
 | "What clubs am I in?" | Lists your Strava clubs |
-
-### Workouts
-
-| What you can ask | What it does |
-|------------------|--------------|
-| "Turn this workout into a Zwift file" | Formats a workout plan into a structured file (currently Zwift `.zwo`) |
 
 ### Server
 
@@ -347,14 +371,17 @@ Then point Claude to your local build:
 - Restart Claude Desktop after making config changes
 - Check Claude's developer console for error messages
 
-### JSONRPC.ProtocolTransportError after package name change
+### "Subscription required" error
 
-If you're getting a JSONRPC error after updating to `@r-huijts/strava-mcp-server`:
+- Strava requires a Strava subscription for API access (see the note under [Getting Your Strava API Credentials](#getting-your-strava-api-credentials)).
 
-1. **Clear npx cache**: Run `rm -rf ~/.npm/_npx` in terminal
-2. **Verify config** uses `@r-huijts/strava-mcp-server` (not the old `strava-mcp-server`)
-3. **Restart Claude Desktop** completely (quit and reopen)
-4. **Test manually**: Run `npx -y @r-huijts/strava-mcp-server` - you should see "Starting Strava MCP Server v1.4.0..."
+### "Find segments near…" says Extended Access is needed
+
+- Strava only serves segment exploration to apps with Extended Access since September 1, 2026. Other tools are not affected.
+
+### Errors after the package name change
+
+- See [TROUBLESHOOTING.md](TROUBLESHOOTING.md) if you get a `JSONRPC.ProtocolTransportError` after switching from `strava-mcp-server` to `@r-huijts/strava-mcp-server`.
 
 ---
 
@@ -373,7 +400,7 @@ Instead of using the browser-based auth, you can set environment variables:
 | `STRAVA_CLIENT_SECRET` | Your Strava Application Client Secret |
 | `STRAVA_ACCESS_TOKEN` | OAuth access token |
 | `STRAVA_REFRESH_TOKEN` | OAuth refresh token |
-| `ROUTE_EXPORT_PATH` | Directory for GPX/TCX exports |
+| `ROUTE_EXPORT_PATH` | Directory for GPX/TCX exports (must exist) |
 
 ### Token Refresh
 
@@ -381,15 +408,16 @@ The server automatically refreshes expired tokens. New tokens are saved to both 
 
 ### Config Priority
 
-1. Environment variables (highest)
-2. `~/.config/strava-mcp/config.json`
-3. Local `.env` file
+1. Environment variables, for example from the `env` block in your Claude config (highest)
+2. A `.env` file in the project folder (only for a build from source; it does not override variables that are already set)
+3. `~/.config/strava-mcp/config.json`
 
 ### Building & Testing
 
 ```bash
 npm install
 npm run build
+npm run lint
 npm test
 ```
 
@@ -406,11 +434,16 @@ The compact format includes comprehensive metadata (units, descriptions, statist
 
 ### API Reference
 
-The server implements the Model Context Protocol (MCP) and exposes 26 tools for Strava API v3. See the source code in `src/tools/` for implementation details.
+The server implements the Model Context Protocol (MCP) and exposes 30 tools for Strava API v3. See the source code in `src/tools/` for implementation details.
 
 ### Contributing
 
-Contributions welcome! Please submit a Pull Request.
+Contributions are welcome! New here? Issues labelled [`good first issue`](https://github.com/r-huijts/strava-mcp/labels/good%20first%20issue) are a good place to start.
+
+1. Comment on the issue first to say you're working on it, so two people don't do the same work.
+2. Keep the pull request focused on one change, and add tests for it.
+3. Run `npm run build`, `npm run lint` and `npm test` before you open the pull request.
+4. Never put tokens, client secrets or other credentials in code, tests or logs.
 
 </details>
 

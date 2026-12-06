@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Documentation
+- Update the README: compare this server with Strava's official connector, fix the Claude Code command, explain the `ROUTE_EXPORT_PATH` setting, correct the config priority and tool count, replace examples that need Extended Access, and expand the contributing guide. Make `TROUBLESHOOTING.md` a general page.
+
 ## 1.4.0 - 2026-12-06
 
 ### Added
