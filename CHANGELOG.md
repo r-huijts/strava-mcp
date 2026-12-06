@@ -6,16 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## 1.4.0 - 2026-12-06
+
+### Added
+- Add `get-activity-comments` tool that lists the comments on an activity, with cursor-based pagination (#47).
+
+### Changed
+- Require `@modelcontextprotocol/sdk` 1.32.2 or later, the version tested with Zod 4, and update locked dependency versions (#76).
+- Set the `license` field in `package.json` to `MIT`, matching the `LICENSE` file (it said `ISC`).
+
+### Fixed
+- Keep segment-effort IDs exact. `list-segment-efforts` and `get-segment-effort` no longer round IDs above 2^53, and `get-segment-effort` accepts the ID as a string so it can be copied back from the list (#56).
+- `explore-segments` keeps its `minCat` and `maxCat` climb-category filters when it retries after refreshing an expired access token; the retry used to drop them and return unfiltered segments (#79).
+- `get-activity-comments` no longer fails validation when Strava returns an activity or comment ID above 2^53 (#82).
+
 ### Security
 - Upgrade `zod` to `^4.6.7` to resolve GHSA-mrhx-c7xc-m3w5 and migrate Strava response schemas and validation error logging to Zod 4 (#77).
 
 ### Documentation
 - Note in the README that Strava requires a subscription for API access (#64).
-
-### Fixed
-- `get-activity-comments` no longer fails validation when Strava returns an activity or comment ID above 2^53 under Zod 4.
-- Keep segment-effort IDs exact. `list-segment-efforts` and `get-segment-effort` no longer round IDs above 2^53, and `get-segment-effort` accepts the ID as a string so it can be copied back from the list (#56).
-- `explore-segments` keeps its `minCat` and `maxCat` climb-category filters when it retries after refreshing an expired access token; the retry used to drop them and return unfiltered segments.
 
 ## 1.3.0 - 2026-12-05
 
