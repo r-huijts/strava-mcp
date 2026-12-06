@@ -2,6 +2,7 @@ import { z } from "zod";
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { exportRouteGpx as fetchGpxData } from "../stravaClient.js";
+import { describeError } from '../errorLog.js';
 // import { McpServerTool } from "@modelcontextprotocol/sdk/server/mcp.js"; // Type doesn't seem exported/needed
 // import { McpResponse } from "@modelcontextprotocol/sdk/server/mcp.js"; // Type doesn't seem exported
 
@@ -66,7 +67,7 @@ export const exportRouteGpx = {
             };
 
         } catch (err: any) {
-            console.error(`Error in export-route-gpx tool for route ${routeId}:`, err);
+            console.error(`Error in export-route-gpx tool for route ${routeId}:`, describeError(err));
             // Strict return structure
             let userMessage = `❌ Error exporting route ${routeId} as GPX: ${err.message}`;
             if (err.code === 'EACCES') {

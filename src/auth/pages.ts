@@ -130,7 +130,7 @@ const baseStyles = `
 /**
  * Setup page - form for entering Client ID and Client Secret
  */
-export function setupPage(error?: string): string {
+export function setupPage(csrfToken: string, error?: string): string {
     const errorHtml = error ? `<div class="error-message">${escapeHtml(error)}</div>` : '';
     
     return `<!DOCTYPE html>
@@ -148,6 +148,7 @@ export function setupPage(error?: string): string {
         <p>Enter your Strava API credentials to connect your account.</p>
         ${errorHtml}
         <form method="POST" action="/setup">
+            <input type="hidden" name="csrfToken" value="${escapeHtml(csrfToken)}">
             <div class="form-group">
                 <label for="clientId">Client ID</label>
                 <input type="text" id="clientId" name="clientId" placeholder="Your Strava Client ID" required>
@@ -203,7 +204,7 @@ export function successPage(athleteName?: string): string {
 /**
  * Error page - shown when something goes wrong
  */
-export function errorPage(message: string, details?: string): string {
+export function errorPage(message: string, details?: string, csrfToken?: string): string {
     const detailsHtml = details ? `<p class="help-text">${escapeHtml(details)}</p>` : '';
     
     return `<!DOCTYPE html>
@@ -220,7 +221,7 @@ export function errorPage(message: string, details?: string): string {
         <h1>Connection Failed</h1>
         <div class="error-message">${escapeHtml(message)}</div>
         ${detailsHtml}
-        <button onclick="window.location.href='/setup?reset=true'">Try Again</button>
+        ${csrfToken ? `<button onclick="window.location.href='${resetUrl(csrfToken)}'">Try Again</button>` : ''}
     </div>
 </body>
 </html>`;
@@ -266,7 +267,7 @@ export function waitingPage(): string {
  * Credentials exist page - shown when credentials are already saved
  * Offers to continue with existing credentials or re-enter them
  */
-export function credentialsExistPage(clientId: string): string {
+export function credentialsExistPage(clientId: string, csrfToken: string): string {
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -304,10 +305,18 @@ export function credentialsExistPage(clientId: string): string {
         <p>You already have saved API credentials.</p>
         <div class="credential-info">Client ID: ${escapeHtml(clientId)}</div>
         <button onclick="window.location.href='/auth'">Continue to Strava →</button>
-        <button class="btn-secondary" onclick="window.location.href='/setup?reset=true'">Re-enter credentials</button>
+        <button class="btn-secondary" onclick="window.location.href='${resetUrl(csrfToken)}'">Re-enter credentials</button>
     </div>
 </body>
 </html>`;
+}
+
+/**
+ * Link that clears the saved credentials. It carries the token of this auth
+ * session, so another web page cannot clear them with a plain GET request.
+ */
+function resetUrl(csrfToken: string): string {
+    return escapeHtml(`/setup?reset=true&token=${encodeURIComponent(csrfToken)}`);
 }
 
 /**

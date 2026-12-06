@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 - Write `~/.config/strava-mcp/config.json` with mode `0600` and create its folder with mode `0700`, so other users on the same computer cannot read the client secret and tokens. A file or folder left by an earlier version is tightened the next time the config is saved (#86).
+- Harden the local setup server that `connect-strava` starts: it now listens on `127.0.0.1` only, refuses requests for other host names, and requires a per-session token for the setup form and the reset link, so other devices on the network and other web pages cannot change the saved credentials.
+- Send a random `state` value with the Strava authorization request and refuse a callback that does not return it, so a sign-in that this setup page did not start cannot connect another Strava account.
+- Log failed requests as method, path, status and Strava's message only. Before, some logs contained the full request, which could include the access token, the client secret and the refresh token.
 
 ### Documentation
 - Move the contributing guide out of the collapsed developer section, and state that AI tools are welcome as long as contributors take responsibility for what they submit.

@@ -1,6 +1,7 @@
 import axios from "axios";
 import { z } from "zod";
 import { parseSegmentEffortResponse } from "./ids.js";
+import { describeError } from './errorLog.js';
 
 // --- Axios Instance & Interceptor --- 
 // Create an Axios instance to apply interceptors globally for this client
@@ -20,7 +21,7 @@ stravaApi.interceptors.request.use(config => {
     // console.error(`[DEBUG stravaClient] Authorization Header: ${authHeaderLog}` );
     return config;
 }, error => {
-    console.error('[DEBUG stravaClient] Request Error Interceptor:', error);
+    console.error('[DEBUG stravaClient] Request Error Interceptor:', describeError(error));
     return Promise.reject(error);
 });
 // ----------------------------------
@@ -416,7 +417,7 @@ async function refreshAccessToken(): Promise<string> {
         console.error(`✅ Token refreshed. New token expires: ${new Date(expiresAt * 1000).toLocaleString()}`);
         return newAccessToken;
     } catch (error) {
-        console.error('Failed to refresh access token:', error);
+        console.error('Failed to refresh access token:', describeError(error));
         throw new Error(`Failed to refresh Strava access token: ${error instanceof Error ? error.message : String(error)}`);
     }
 }
@@ -465,10 +466,10 @@ export async function handleApiError<T>(error: unknown, context: string, retryFn
         }
         throw new Error(`Strava API Error in ${context} (${status}): ${message}`);
     } else if (error instanceof Error) {
-        console.error(`An unexpected error occurred in ${context}:`, error);
+        console.error(`An unexpected error occurred in ${context}:`, describeError(error));
         throw new Error(`An unexpected error occurred in ${context}: ${error.message}`);
     } else {
-        console.error(`An unknown error object was caught in ${context}:`, error);
+        console.error(`An unknown error object was caught in ${context}:`, describeError(error));
         throw new Error(`An unknown error occurred in ${context}: ${String(error)}`);
     }
 }

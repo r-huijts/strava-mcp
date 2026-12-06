@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { loadConfig, hasValidTokens, hasClientCredentials, getConfigPath } from '../config.js';
 import { startAuthServer, getAuthUrl } from '../auth/server.js';
 import { getAuthenticatedAthlete } from '../stravaClient.js';
+import { describeError } from '../errorLog.js';
 
 // Dynamic import for 'open' package (ESM)
 async function openBrowser(url: string): Promise<void> {
@@ -10,7 +11,7 @@ async function openBrowser(url: string): Promise<void> {
         await open(url);
     } catch (err) {
         // If open fails, user will need to manually open the URL
-        console.error('Could not auto-open browser:', err);
+        console.error('Could not auto-open browser:', describeError(err));
     }
 }
 
