@@ -46,6 +46,17 @@ describe("config file permissions", () => {
         expect(await modeOf(CONFIG_FILE)).toBe(0o600);
     });
 
+    it("tightens a config folder left readable by an earlier version", async () => {
+        await fs.chmod(CONFIG_DIR, 0o755);
+        await configModule.saveConfig({ clientId: "12345" });
+
+        if (isWindows) {
+            return;
+        }
+
+        expect(await modeOf(CONFIG_DIR)).toBe(0o700);
+    });
+
     it("tightens a config file left readable by an earlier version", async () => {
         await fs.chmod(CONFIG_FILE, 0o644);
         await configModule.saveConfig({ accessToken: "access-token" });

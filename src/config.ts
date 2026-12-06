@@ -30,6 +30,13 @@ async function ensureConfigDir(): Promise<void> {
     } catch (error) {
         // Directory might already exist, that's fine
     }
+    try {
+        // `mode` above only applies when the folder is created, so a folder
+        // created by an earlier version keeps its old permissions without this.
+        await fs.chmod(CONFIG_DIR, CONFIG_DIR_MODE);
+    } catch {
+        // Not fatal: the config file itself is still written owner-only.
+    }
 }
 
 /**
