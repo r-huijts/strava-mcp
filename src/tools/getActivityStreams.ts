@@ -226,32 +226,37 @@ export function formatStreamDataVerbose(stream: BaseStream, data: any[]): any {
     }
 }
 
-// Intelligent downsampling that preserves peaks and valleys (exported for testing)
-export function downsampleStream(stream: BaseStream, maxPoints: number): any[] {
-    const data = stream.data;
-    if (data.length <= maxPoints) {
-        return data;
-    }
+// Downsampling indices shared by every stream of one activity (exported for testing).
+// Item `i` of one stream then belongs to the same moment as item `i` of the next, and the
+// first and last points are always kept.
+export function computeDownsampleIndices(streams: BaseStream[], maxPoints: number): number[] {
+    const total = Math.min(...streams.map(stream => stream.data.length));
+    if (total === 0) return [];
+    if (maxPoints <= 1) return [0];
+    if (total <= maxPoints) return Array.from({ length: total }, (_, i) => i);
 
-    // Always preserve first and last points
-    const result: any[] = [data[0]];
-    const step = (data.length - 1) / (maxPoints - 1);
+    const step = (total - 1) / (maxPoints - 1);
+    // Half a sampling interval, so every point of the activity sits in some sample's window and
+    // a peak can not fall between two of them.
+    const halfWindow = Math.max(1, Math.ceil(step / 2));
+    const numericStreams = streams.filter(stream => stream.type !== 'latlng' && stream.type !== 'moving');
 
-    // For numeric streams, preserve local peaks and valleys
-    if (stream.type !== 'latlng' && stream.type !== 'moving') {
-        const numericData = data as number[];
-        const indices: number[] = [0];
-        
-        // Sample at regular intervals but also check for peaks/valleys
-        for (let i = 1; i < maxPoints - 1; i++) {
-            const targetIdx = Math.round(i * step);
-            indices.push(targetIdx);
-            
-            // Check neighborhood for peaks/valleys
-            const window = 3;
-            const start = Math.max(1, targetIdx - window);
-            const end = Math.min(numericData.length - 2, targetIdx + window);
-            
+    const candidates: number[] = [0];
+
+    // For each sample, keep the local peak or valley instead of the sample itself when it is
+    // more than 10% away from it, so a spike between two samples is not lost.
+    for (let i = 1; i < maxPoints - 1; i++) {
+        const targetIdx = Math.round(i * step);
+        let chosen = targetIdx;
+        let bestDeviation = 0;
+
+        for (const stream of numericStreams) {
+            const numericData = stream.data as number[];
+            const targetVal = numericData[targetIdx];
+            if (targetVal === undefined || targetVal === 0) continue;
+
+            const start = Math.max(1, targetIdx - halfWindow);
+            const end = Math.min(total - 2, targetIdx + halfWindow);
             let maxIdx = targetIdx;
             let minIdx = targetIdx;
             for (let j = start; j <= end; j++) {
@@ -261,36 +266,41 @@ export function downsampleStream(stream: BaseStream, maxPoints: number): any[] {
                 if (val !== undefined && maxVal !== undefined && val > maxVal) maxIdx = j;
                 if (val !== undefined && minVal !== undefined && val < minVal) minIdx = j;
             }
-            
-            // Add peak or valley if significantly different
-            const targetVal = numericData[targetIdx];
-            const maxVal = numericData[maxIdx];
-            const minVal = numericData[minIdx];
-            if (targetVal !== undefined && maxVal !== undefined && maxIdx !== targetIdx && Math.abs(maxVal - targetVal) > targetVal * 0.1) {
-                if (!indices.includes(maxIdx)) indices.push(maxIdx);
-            }
-            if (targetVal !== undefined && minVal !== undefined && minIdx !== targetIdx && Math.abs(minVal - targetVal) > targetVal * 0.1) {
-                if (!indices.includes(minIdx)) indices.push(minIdx);
+
+            for (const candidateIdx of [maxIdx, minIdx]) {
+                if (candidateIdx === targetIdx) continue;
+                const candidateVal = numericData[candidateIdx];
+                if (candidateVal === undefined) continue;
+                const deviation = Math.abs(candidateVal - targetVal) / Math.abs(targetVal);
+                if (deviation > 0.1 && deviation > bestDeviation) {
+                    bestDeviation = deviation;
+                    chosen = candidateIdx;
+                }
             }
         }
-        
-        indices.push(data.length - 1);
-        indices.sort((a, b) => a - b);
-        
-        // Remove duplicates and limit to maxPoints
-        const uniqueIndices = Array.from(new Set(indices)).slice(0, maxPoints);
-        return uniqueIndices.map(idx => data[idx]).filter(v => v !== undefined);
-    } else {
-        // For latlng and moving, use uniform sampling
-        for (let i = 1; i < maxPoints - 1; i++) {
-            const idx = Math.round(i * step);
-            const val = data[idx];
-            if (val !== undefined) result.push(val);
-        }
-        const lastVal = data[data.length - 1];
-        if (lastVal !== undefined) result.push(lastVal);
-        return result;
+
+        candidates.push(chosen);
     }
+
+    candidates.push(total - 1);
+
+    // Two neighbouring samples can pick the same peak, so drop repeats but keep the order.
+    const seen = new Set<number>();
+    const indices: number[] = [];
+    for (const idx of candidates) {
+        if (seen.has(idx)) continue;
+        seen.add(idx);
+        indices.push(idx);
+    }
+
+    return indices.sort((a, b) => a - b);
+}
+
+export function downsampleStream(stream: BaseStream, maxPoints: number): any[] {
+    if (stream.data.length <= maxPoints) {
+        return stream.data;
+    }
+    return computeDownsampleIndices([stream], maxPoints).map(idx => stream.data[idx]);
 }
 
 // Calculate optimal chunk size based on estimated JSON size (exported for testing)
@@ -545,10 +555,12 @@ export const getActivityStreamsTool = {
             // Apply downsampling if max_points is specified
             if (max_points && totalPoints > max_points) {
                 originalPoints = totalPoints;
+                // One index set for every stream, so the streams stay aligned with each other.
+                const indices = computeDownsampleIndices(streams, max_points);
                 streams = streams.map(stream => ({
                     ...stream,
-                    data: downsampleStream(stream, max_points)
-                }));
+                    data: indices.map(idx => (stream.data as any[])[Math.min(idx, stream.data.length - 1)])
+                })) as StreamSet;
                 referenceStream = streams[0]!;
                 totalPoints = referenceStream.data.length;
                 wasDownsampled = true;

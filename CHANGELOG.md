@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - Fetch the `time` stream for the normalized-power calculation when `watts` is requested without it, and leave the time stream out of the response unless the caller asked for it, so `normalized_power` is available without changing the shape that was requested (#99).
 
+### Fixed
+- Downsample every stream of one activity at the same indices, so item `i` of one stream belongs to the same moment as item `i` of the next, and keep the first and last points of the activity when peaks and valleys are added (#93).
+
 ## 1.5.0 - 2026-12-07
 
 ### Added
