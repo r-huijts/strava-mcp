@@ -471,7 +471,10 @@ export const getActivityStreamsTool = {
                                 ...stats,
                                 max: Math.max(...powerData),
                                 avg: Math.round(powerData.reduce((a, b) => a + b, 0) / powerData.length),
-                                ...(normalizedPower !== null ? { normalized_power: normalizedPower } : {})
+                                ...(normalizedPower !== null ? {
+                                    normalized_power: normalizedPower,
+                                    normalized_power_estimated: isNormalizedPowerEstimated(timeData)
+                                } : {})
                             };
                         }
                         break;
@@ -738,6 +741,22 @@ export function medianInterval(points: { time: number }[]): number {
 // Gap length, in seconds, above which the time stream is considered to stop recording.
 export function pauseGapLimit(points: { time: number }[]): number {
     return Math.max(PAUSE_GAP_SECONDS, PAUSE_GAP_MEDIAN_MULTIPLE * medianInterval(points));
+}
+
+// Normalized power is only as good as the spacing of the points it was built from: at one
+// point every ~54 s, as `low` resolution does, the 30-second window is mostly interpolation
+// and the value comes out a few percent low. Above this spacing the value is reported as an
+// estimate so a caller does not present it as exact (#99, point 3).
+const NORMALIZED_POWER_ESTIMATE_INTERVAL_SECONDS = 5;
+
+export function isNormalizedPowerEstimated(timeData?: number[]): boolean {
+    if (!timeData || timeData.length < 2) return false;
+    const points = timeData
+        .filter(time => Number.isFinite(time))
+        .sort((a, b) => a - b)
+        .map(time => ({ time }));
+    if (points.length < 2) return false;
+    return medianInterval(points) > NORMALIZED_POWER_ESTIMATE_INTERVAL_SECONDS;
 }
 
 // Split a time-ordered series into the segments between pauses. Nothing is interpolated
