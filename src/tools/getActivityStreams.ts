@@ -430,6 +430,11 @@ export const getActivityStreamsTool = {
             let wasDownsampled = false;
             let originalPoints = totalPoints;
 
+            // Normalized power is a 30-SECOND window, so it needs the time stream: 30 data
+            // points are only 30 seconds when the stream has one point per second (#94).
+            // Without a time stream the value cannot be computed correctly, so it is left out.
+            const timeStream = streams.find(stream => stream.type === 'time');
+
             // Generate stream statistics on the ORIGINAL data (before downsampling)
             // so that summary_only mode always reflects the full activity
             const streamStats: Record<string, any> = {};
@@ -458,11 +463,15 @@ export const getActivityStreamsTool = {
                     case 'watts': {
                         const powerData = data as number[];
                         if (powerData.length > 0) {
+                            const timeData = Array.isArray(timeStream?.data)
+                                ? (timeStream!.data as number[])
+                                : undefined;
+                            const normalizedPower = calculateNormalizedPower(powerData, timeData);
                             stats = {
                                 ...stats,
                                 max: Math.max(...powerData),
                                 avg: Math.round(powerData.reduce((a, b) => a + b, 0) / powerData.length),
-                                normalized_power: calculateNormalizedPower(powerData)
+                                ...(normalizedPower !== null ? { normalized_power: normalizedPower } : {})
                             };
                         }
                         break;
@@ -696,24 +705,120 @@ export const getActivityStreamsTool = {
     }
 };
 
-// Helper function to calculate normalized power
-function calculateNormalizedPower(powerData: number[]): number {
-    if (powerData.length < 30) return 0;
-    
-    // 30-second moving average
-    const windowSize = 30;
-    const movingAvg = [];
-    for (let i = windowSize - 1; i < powerData.length; i++) {
-        const window = powerData.slice(i - windowSize + 1, i + 1);
-        const avg = window.reduce((a, b) => a + b, 0) / windowSize;
-        movingAvg.push(Math.pow(avg, 4));
+// --- Time-series helpers shared by the power code here and the bucket code in #103 ------
+
+export interface TimedValue {
+    time: number;
+    value: number;
+}
+
+// A gap longer than this many seconds is a pause even on a densely recorded stream.
+const PAUSE_GAP_SECONDS = 10;
+
+// The maintainer decision on #99: a pause is a gap in the time stream longer than 10 s or
+// longer than 5 times the median sample interval, whichever is larger. The second half of
+// the rule stops the wide spacing of a `low` resolution stream from reading as a stop.
+const PAUSE_GAP_MEDIAN_MULTIPLE = 5;
+
+// The rolling window is 30 seconds of elapsed time, not 30 samples (#94).
+const NORMALIZED_POWER_WINDOW_SECONDS = 30;
+
+export function medianInterval(points: { time: number }[]): number {
+    const intervals: number[] = [];
+    for (let i = 1; i < points.length; i++) {
+        intervals.push(points[i]!.time - points[i - 1]!.time);
     }
-    
-    // Calculate normalized power
-    const avgPower = Math.pow(
-        movingAvg.reduce((a, b) => a + b, 0) / movingAvg.length,
-        0.25
-    );
-    
-    return Math.round(avgPower);
-} 
+    intervals.sort((a, b) => a - b);
+    const middle = Math.floor(intervals.length / 2);
+    return intervals.length % 2 === 1
+        ? intervals[middle]!
+        : (intervals[middle - 1]! + intervals[middle]!) / 2;
+}
+
+// Gap length, in seconds, above which the time stream is considered to stop recording.
+export function pauseGapLimit(points: { time: number }[]): number {
+    return Math.max(PAUSE_GAP_SECONDS, PAUSE_GAP_MEDIAN_MULTIPLE * medianInterval(points));
+}
+
+// Split a time-ordered series into the segments between pauses. Nothing is interpolated
+// across a pause and the seconds inside one are dropped from the result, so a cafe stop
+// cannot pull an average down. Measured zeros are ordinary samples and stay where they are.
+export function splitAtPauses<T extends { time: number }>(
+    points: T[],
+    gapLimit: number = pauseGapLimit(points)
+): T[][] {
+    const segments: T[][] = [];
+    let current: T[] = [];
+    for (const point of points) {
+        const previous = current[current.length - 1];
+        if (previous !== undefined && point.time - previous.time > gapLimit) {
+            segments.push(current);
+            current = [];
+        }
+        current.push(point);
+    }
+    if (current.length > 0) segments.push(current);
+    return segments;
+}
+
+// One sample per second by linear interpolation inside a single segment. Linear is what the
+// maintainer decision on #99 allows, and only inside a segment: on a stream already at 1 Hz
+// the result is the recorded samples themselves, so no value is invented where the device
+// recorded one.
+export function resampleSegmentTo1Hz(segment: TimedValue[]): number[] {
+    const samples: number[] = [];
+    if (segment.length === 0) return samples;
+    if (segment.length === 1) return [segment[0]!.value];
+
+    const start = Math.ceil(segment[0]!.time);
+    const end = Math.floor(segment[segment.length - 1]!.time);
+    let cursor = 0;
+    for (let second = start; second <= end; second++) {
+        while (cursor < segment.length - 2 && segment[cursor + 1]!.time < second) cursor++;
+        const before = segment[cursor]!;
+        const after = segment[cursor + 1]!;
+        if (after.time === before.time) {
+            samples.push(before.value);
+            continue;
+        }
+        const ratio = (second - before.time) / (after.time - before.time);
+        samples.push(before.value + (after.value - before.value) * ratio);
+    }
+    return samples;
+}
+
+// Normalized power: the fourth-power mean of the 30-second rolling average. The window is
+// 30 seconds of elapsed time, so a low or medium resolution stream no longer stretches it
+// into a longer interval (#94). A window never spans a pause: the seconds inside one are
+// left out rather than filled with 0 W, per the maintainer decision on #99. Returns null
+// when the time stream is missing or no segment is long enough to hold a full window, so
+// callers leave the value out instead of reporting a number built from a partial one.
+export function calculateNormalizedPower(powerData: number[], timeData?: number[]): number | null {
+    if (powerData.length === 0) return null;
+    if (!timeData || timeData.length !== powerData.length) return null;
+
+    const points: TimedValue[] = powerData
+        .map((power, index) => ({ value: power, time: timeData[index]! }))
+        .filter(point => Number.isFinite(point.value) && Number.isFinite(point.time))
+        .sort((a, b) => a.time - b.time);
+    if (points.length < 2) return null;
+
+    const fourthPowers: number[] = [];
+    for (const segment of splitAtPauses(points)) {
+        const series = resampleSegmentTo1Hz(segment);
+        let sum = 0;
+        for (let i = 0; i < series.length; i++) {
+            sum += series[i]!;
+            if (i >= NORMALIZED_POWER_WINDOW_SECONDS) {
+                sum -= series[i - NORMALIZED_POWER_WINDOW_SECONDS]!;
+            }
+            if (i >= NORMALIZED_POWER_WINDOW_SECONDS - 1) {
+                fourthPowers.push(Math.pow(sum / NORMALIZED_POWER_WINDOW_SECONDS, 4));
+            }
+        }
+    }
+    if (fourthPowers.length === 0) return null;
+
+    const average = fourthPowers.reduce((a, b) => a + b, 0) / fourthPowers.length;
+    return Math.round(Math.pow(average, 0.25));
+}
