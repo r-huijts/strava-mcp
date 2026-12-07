@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - Report `normalized_power_estimated` next to `normalized_power`, true when the median gap between recorded points in the `time` stream is more than 5 s, so a caller can present a value built mostly from interpolation as an estimate instead of exact (#99).
 
+### Changed
+- Fetch the `time` stream for the normalized-power calculation when `watts` is requested without it, and leave the time stream out of the response unless the caller asked for it, so `normalized_power` is available without changing the shape that was requested (#99).
+
 ## 1.5.0 - 2026-12-07
 
 ### Added

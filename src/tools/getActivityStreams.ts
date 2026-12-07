@@ -404,9 +404,15 @@ export const getActivityStreamsTool = {
 
             // Convert query params to string
             const queryString = new URLSearchParams(params).toString();
-            
+
+            // `normalized_power` is built from the time stream, so fetch it even when the caller
+            // did not ask for it, and drop it from the response afterwards so the caller still
+            // gets the shape they asked for (#99, point 4).
+            const addedTimeStream: boolean = types.includes('watts') && !types.includes('time');
+            const fetchTypes: string[] = addedTimeStream ? [...types, 'time'] : types;
+
             // Build the endpoint URL with types in the path
-            const endpoint = `/activities/${id}/streams/${types.join(',')}${queryString ? '?' + queryString : ''}`;
+            const endpoint = `/activities/${id}/streams/${fetchTypes.join(',')}${queryString ? '?' + queryString : ''}`;
             
             const response = await stravaApi.get<StreamSet>(endpoint);
             let streams = response.data;
@@ -494,6 +500,22 @@ export const getActivityStreamsTool = {
 
                 streamStats[stream.type] = stats;
             });
+
+            // The time stream was fetched only so the power statistics could use it. Leaving it
+            // in the response would change the shape for a caller who asked for `watts` alone.
+            if (addedTimeStream) {
+                streams = streams.filter(stream => stream.type !== 'time');
+                if (streams.length === 0) {
+                    return {
+                        content: [{
+                            type: 'text' as const,
+                            text: `No ${types.join(', ')} streams were returned for this activity. Check which stream types it records, or request no type to see what is available.`
+                        }],
+                        isError: true
+                    };
+                }
+                referenceStream = streams[0]!;
+            }
 
             // Summary-only mode: return metadata and statistics without raw data
             // This runs BEFORE downsampling so stats reflect the full activity
