@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import * as dotenv from "dotenv";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -61,101 +62,138 @@ const server = new McpServer({
     version: serverVersion
 });
 
+// --- Tool annotations ---
+// Each tool tells the MCP client whether it only reads data, so the client can
+// ask before a tool changes something or offer a read-only mode. A tool is
+// destructive when it can lose data that calling it again would not bring back.
+// openWorldHint is true for tools that call the Strava API.
+
+/** Reads Strava data and changes nothing. */
+const READ_ONLY_STRAVA_TOOL: ToolAnnotations = { readOnlyHint: true, openWorldHint: true };
+
+/**
+ * Downloads a route from Strava and writes `route-<id>.<ext>` to ROUTE_EXPORT_PATH,
+ * replacing a file with that name.
+ */
+const ROUTE_EXPORT_TOOL: ToolAnnotations = {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: true,
+};
+
 // Register all tools using server.tool and the correct imported objects
 server.tool(
     getAthleteProfile.name,
     getAthleteProfile.description,
     {},
+    READ_ONLY_STRAVA_TOOL,
     getAthleteProfile.execute
 );
 server.tool(
     getAthleteStatsTool.name, 
     getAthleteStatsTool.description,
     getAthleteStatsTool.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     getAthleteStatsTool.execute
 );
 server.tool(
     getActivityDetailsTool.name, 
     getActivityDetailsTool.description,
     getActivityDetailsTool.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     getActivityDetailsTool.execute
 );
 server.tool(
     getRecentActivities.name,
     getRecentActivities.description,
     getRecentActivities.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     getRecentActivities.execute
 );
 server.tool(
     listAthleteClubs.name,
     listAthleteClubs.description,
     {},
+    READ_ONLY_STRAVA_TOOL,
     listAthleteClubs.execute
 );
 server.tool(
     listStarredSegments.name,
     listStarredSegments.description,
     {},
+    READ_ONLY_STRAVA_TOOL,
     listStarredSegments.execute
 );
 server.tool(
     getSegmentTool.name, 
     getSegmentTool.description,
     getSegmentTool.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     getSegmentTool.execute
 );
 server.tool(
     exploreSegments.name,
     exploreSegments.description,
     exploreSegments.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     exploreSegments.execute
 );
 server.tool(
     starSegment.name,
     starSegment.description,
     starSegment.inputSchema?.shape ?? {},
+    // Sets the starred flag to the value given, which is easy to set back.
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     starSegment.execute
 );
 server.tool(
     getSegmentEffortTool.name, 
     getSegmentEffortTool.description,
     getSegmentEffortTool.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     getSegmentEffortTool.execute
 );
 server.tool(
     listSegmentEffortsTool.name, 
     listSegmentEffortsTool.description,
     listSegmentEffortsTool.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     listSegmentEffortsTool.execute
 );
 server.tool(
     listAthleteRoutesTool.name, 
     listAthleteRoutesTool.description,
     listAthleteRoutesTool.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     listAthleteRoutesTool.execute
 );
 server.tool(
     getRouteTool.name,
     getRouteTool.description,
     getRouteTool.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     getRouteTool.execute
 );
 server.tool(
     exportRouteGpx.name,
     exportRouteGpx.description,
     exportRouteGpx.inputSchema?.shape ?? {},
+    ROUTE_EXPORT_TOOL,
     exportRouteGpx.execute
 );
 server.tool(
     exportRouteTcx.name,
     exportRouteTcx.description,
     exportRouteTcx.inputSchema?.shape ?? {},
+    ROUTE_EXPORT_TOOL,
     exportRouteTcx.execute
 );
 server.tool(
     getActivityStreamsTool.name,
     getActivityStreamsTool.description,
     getActivityStreamsTool.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     getActivityStreamsTool.execute
 );
 
@@ -164,6 +202,7 @@ server.tool(
     getActivityLapsTool.name, 
     getActivityLapsTool.description,
     getActivityLapsTool.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     getActivityLapsTool.execute
 );
 
@@ -172,6 +211,7 @@ server.tool(
     getAthleteZonesTool.name, 
     getAthleteZonesTool.description,
     getAthleteZonesTool.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     getAthleteZonesTool.execute
 );
 
@@ -180,6 +220,7 @@ server.tool(
     getAthleteShoesTool.name,
     getAthleteShoesTool.description,
     {},
+    READ_ONLY_STRAVA_TOOL,
     getAthleteShoesTool.execute
 );
 
@@ -188,6 +229,7 @@ server.tool(
     getAllActivities.name,
     getAllActivities.description,
     getAllActivities.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     getAllActivities.execute
 );
 
@@ -196,6 +238,7 @@ server.tool(
     getActivityPhotosTool.name,
     getActivityPhotosTool.description,
     getActivityPhotosTool.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     getActivityPhotosTool.execute
 );
 
@@ -204,6 +247,7 @@ server.tool(
     getActivityKudoersTool.name,
     getActivityKudoersTool.description,
     getActivityKudoersTool.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     getActivityKudoersTool.execute
 );
 
@@ -212,6 +256,7 @@ server.tool(
     getGearTool.name,
     getGearTool.description,
     getGearTool.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     getGearTool.execute
 );
 
@@ -220,6 +265,8 @@ server.tool(
     getServerVersionTool.name,
     getServerVersionTool.description,
     {},
+    // Reads package.json only.
+    { readOnlyHint: true, openWorldHint: false },
     getServerVersionTool.execute
 );
 
@@ -228,18 +275,23 @@ server.tool(
     connectStravaTool.name,
     connectStravaTool.description,
     connectStravaTool.inputSchema?.shape ?? {},
+    // Signs in through the browser and saves the tokens. With `force`, every call starts a new sign-in.
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     connectStravaTool.execute
 );
 server.tool(
     disconnectStravaTool.name,
     disconnectStravaTool.description,
     {},
+    // Deletes the saved config, including the client ID and secret. Does not call Strava.
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     disconnectStravaTool.execute
 );
 server.tool(
     checkStravaConnectionTool.name,
     checkStravaConnectionTool.description,
     {},
+    READ_ONLY_STRAVA_TOOL,
     checkStravaConnectionTool.execute
 );
 
@@ -248,6 +300,7 @@ server.tool(
     getSegmentLeaderboardTool.name,
     getSegmentLeaderboardTool.description,
     getSegmentLeaderboardTool.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     getSegmentLeaderboardTool.execute
 );
 
@@ -256,6 +309,8 @@ server.tool(
     updateAthleteWeightTool.name,
     updateAthleteWeightTool.description,
     updateAthleteWeightTool.inputSchema?.shape ?? {},
+    // Replaces the weight stored in Strava; the previous value is not kept.
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     updateAthleteWeightTool.execute
 );
 
@@ -264,6 +319,7 @@ server.tool(
     getActivityCommentsTool.name,
     getActivityCommentsTool.description,
     getActivityCommentsTool.inputSchema?.shape ?? {},
+    READ_ONLY_STRAVA_TOOL,
     getActivityCommentsTool.execute
 );
 
