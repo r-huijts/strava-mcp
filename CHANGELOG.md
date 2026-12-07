@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Added
+- Report `normalized_power_estimated` next to `normalized_power`, true when the median gap between recorded points in the `time` stream is more than 5 s, so a caller can present a value built mostly from interpolation as an estimate instead of exact (#99).
+
 ## 1.5.0 - 2026-12-07
 
 ### Added
