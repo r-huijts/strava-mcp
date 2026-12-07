@@ -264,6 +264,8 @@ Then point Claude to your local build:
 
 ## Available Tools
 
+Each tool tells your MCP client whether it only reads data. A few tools change something: "Update my weight", "Star this segment", connecting and disconnecting your account, and route export, which writes files. Clients that support tool annotations can ask you before running them.
+
 ### Account & Profile
 
 | What you can ask | What it does |
