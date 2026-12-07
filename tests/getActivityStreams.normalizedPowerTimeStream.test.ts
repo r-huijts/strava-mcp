@@ -51,6 +51,21 @@ describe('the time stream behind normalized power (#99 point 4)', () => {
         expect(payload.data.watts.length).toBe(100);
     });
 
+    it('leaves the time stream out of the summary statistics', async () => {
+        mockStreams([createMockStream('time', time), createMockStream('watts', watts)]);
+        const result = await getActivityStreamsTool.execute({ id: 1, types: ['watts'], summary_only: true });
+        const payload = JSON.parse(result.content[0]!.text);
+        expect(Object.keys(payload.statistics)).toEqual(['watts']);
+        expect(payload.statistics.watts.normalized_power).toBeGreaterThan(0);
+    });
+
+    it('keeps the time statistics when the caller asked for the time stream', async () => {
+        mockStreams([createMockStream('time', time), createMockStream('watts', watts)]);
+        const result = await getActivityStreamsTool.execute({ id: 1, types: ['time', 'watts'], summary_only: true });
+        const payload = JSON.parse(result.content[0]!.text);
+        expect(Object.keys(payload.statistics).sort()).toEqual(['time', 'watts']);
+    });
+
     it('returns the time stream when it was part of the request', async () => {
         mockStreams([createMockStream('time', time), createMockStream('watts', watts)]);
         const result = await getActivityStreamsTool.execute({ id: 1, types: ['time', 'watts'], page: 1, points_per_page: 100 });

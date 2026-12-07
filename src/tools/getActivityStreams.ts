@@ -504,6 +504,9 @@ export const getActivityStreamsTool = {
             // The time stream was fetched only so the power statistics could use it. Leaving it
             // in the response would change the shape for a caller who asked for `watts` alone.
             if (addedTimeStream) {
+                // The statistics above were computed for every fetched stream, so the time stream
+                // that was fetched only for the power calculation is in there too.
+                delete streamStats.time;
                 streams = streams.filter(stream => stream.type !== 'time');
                 if (streams.length === 0) {
                     return {
