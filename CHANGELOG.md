@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## 1.5.0 - 2026-12-07
+
 ### Added
 - Show the athlete's FTP in `get-athlete-profile` (#88).
 - Set MCP tool annotations on every tool, so a client can tell tools that only read data from tools that change something and ask before running them. `update-athlete-weight`, `star-segment`, `connect-strava`, `disconnect-strava` and the route export tools are marked as not read-only, and `openWorldHint` shows which tools call the Strava API (#97).
