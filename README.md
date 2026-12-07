@@ -449,7 +449,7 @@ The server implements the Model Context Protocol (MCP) and exposes 30 tools for 
 
 Contributions are welcome! New here? Issues labelled [`good first issue`](https://github.com/r-huijts/strava-mcp/labels/good%20first%20issue) are a good place to start.
 
-1. Comment on the issue first to say you're working on it, so two people don't do the same work.
+1. Comment on the issue first to say you're working on it, so two people don't do the same work. You don't need to wait for a reply or to be assigned: you can start right away. If someone else has already said they're working on it, check with them first.
 2. Keep the pull request focused on one change, and add tests for it.
 3. Run `npm run build`, `npm run lint` and `npm test` before you open the pull request.
 4. Never put tokens, client secrets or other credentials in code, tests or logs.

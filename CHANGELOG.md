@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Log failed requests as method, path, status and Strava's message only. Before, some logs contained the full request, which could include the access token, the client secret and the refresh token.
 
 ### Documentation
+- State in the contributing guide that contributors can start on an issue right after commenting, without waiting for a reply or an assignment, and should check with anyone who already claimed it.
 - Move the contributing guide out of the collapsed developer section, and state that AI tools are welcome as long as contributors take responsibility for what they submit.
 - Update the README: compare this server with Strava's official connector, fix the Claude Code command, explain the `ROUTE_EXPORT_PATH` setting, correct the config priority and tool count, replace examples that need Extended Access, and expand the contributing guide. Make `TROUBLESHOOTING.md` a general page.
 
