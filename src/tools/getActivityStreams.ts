@@ -297,10 +297,10 @@ export function downsampleStream(stream: BaseStream, maxPoints: number): any[] {
     return downsampleIndices(stream, maxPoints).map(idx => stream.data[idx]);
 }
 
-// Downsample all streams of one activity with one shared index set, so item i
-// is the same moment in every stream (exported for testing). Streams whose length
-// differs from the reference have no shared index space, so their indices are
-// scaled proportionally onto their own length.
+// Downsample all streams of one activity with one uniform shared index set, so
+// item i is the same moment in every stream (exported for testing). Streams whose
+// length differs from the reference have no shared index space, so their indices
+// are scaled proportionally onto their own length.
 export function downsampleStreams<T extends BaseStream>(streams: T[], maxPoints: number): T[] {
     if (streams.length === 0) return streams;
     const reference = streams.find(s => s.type === 'time')
@@ -313,20 +313,7 @@ export function downsampleStreams<T extends BaseStream>(streams: T[], maxPoints:
     const denom = Math.max(1, maxPoints - 1);
     const base = Array.from({ length: maxPoints }, (_, k) => Math.round(k * (n - 1) / denom));
 
-    // Peaks and valleys around the base grid from every same-length numeric stream
-    const extrema = new Set<number>();
-    for (const stream of streams) {
-        if (stream.data.length !== n || stream.type === 'latlng' || stream.type === 'moving') continue;
-        for (const t of base) for (const e of extremaNear(stream.data as number[], t)) extrema.add(e);
-    }
-    // Cap peaks at half the budget so the output still covers the whole activity
-    const peakBudget = Math.min(Math.floor(maxPoints / 2), Math.max(0, maxPoints - 2));
-    const chosen = new Set<number>([0, n - 1, ...[...extrema].sort((a, b) => a - b).slice(0, peakBudget)]);
-    for (const idx of base) {
-        if (chosen.size >= maxPoints) break;
-        chosen.add(idx);
-    }
-    const indices = [...chosen].sort((a, b) => a - b);
+    const indices = base;
 
     return streams.map(stream => {
         const len = stream.data.length;
@@ -758,4 +745,4 @@ function calculateNormalizedPower(powerData: number[]): number {
     );
     
     return Math.round(avgPower);
-} 
+}

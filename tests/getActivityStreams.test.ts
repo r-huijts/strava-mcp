@@ -129,11 +129,11 @@ describe('downsampleStream', () => {
 });
 
 describe('downsampleStreams', () => {
-    it('keeps streams aligned, preserves the last point and keeps peaks', () => {
+    it('uses a uniform shared grid, keeps streams aligned and preserves endpoints', () => {
         const n = 1000;
         // Time in seconds at 2s sampling, so time value and array index differ
         const timeData = Array.from({ length: n }, (_, i) => i * 2);
-        // Flat heart rate with one spike at index 506, next to a sampled index (~505)
+        // Each stream has distinct values so a shared source index is observable.
         const hrData = Array.from({ length: n }, (_, i) => (i === 506 ? 200 : 100));
         const cadenceData = Array.from({ length: n }, (_, i) => 80 + (i % 10));
         const [time, hr, cad] = downsampleStreams(
@@ -150,8 +150,28 @@ describe('downsampleStreams', () => {
             expect(hr!.data[i]).toBe(hrData[sec / 2]);
             expect(cad!.data[i]).toBe(cadenceData[sec / 2]);
         });
-        // The heart rate spike is kept
-        expect(hr!.data).toContain(200);
+        const sourceIndices = time!.data.map((sec: number) => sec / 2);
+        const gaps = sourceIndices.slice(1).map((idx: number, i: number) => idx - sourceIndices[i]!);
+        expect(Math.max(...gaps)).toBeLessThanOrEqual(Math.ceil((n - 1) / 99));
+    });
+
+    it.each([
+        ['noisy data', Array.from({ length: 1000 }, (_, i) => 200 + (i % 2 === 0 ? 150 : -50))],
+        ['negative values', Array.from({ length: 1000 }, (_, i) => -50 + (i % 7))],
+        ['zero values', Array.from({ length: 1000 }, (_, i) => (i % 10 === 0 ? 0 : 200))],
+    ])('keeps uniform coverage for %s', (_name, values) => {
+        const result = downsampleStreams(
+            [createMockStream('time', Array.from({ length: 1000 }, (_, i) => i)), createMockStream('watts', values)],
+            100
+        );
+        const indices = result[0]!.data;
+        const gaps = indices.slice(1).map((idx: number, i: number) => idx - indices[i]!);
+
+        expect(indices).toHaveLength(100);
+        expect(indices[0]).toBe(0);
+        expect(indices.at(-1)).toBe(999);
+        expect(Math.max(...gaps)).toBeLessThanOrEqual(Math.ceil(999 / 99));
+        expect(result[1]!.data).toEqual(indices.map((idx: number) => values[idx]));
     });
 
     it('maps a stream of a different length proportionally and keeps its length', () => {
