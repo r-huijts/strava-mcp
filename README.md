@@ -264,6 +264,8 @@ Then point Claude to your local build:
 
 ## Available Tools
 
+Each tool tells your MCP client whether it only reads data. A few tools change something: "Update my weight", "Star this segment", connecting and disconnecting your account, and route export, which writes files. Clients that support tool annotations can ask you before running them.
+
 ### Account & Profile
 
 | What you can ask | What it does |
@@ -272,6 +274,7 @@ Then point Claude to your local build:
 | "Check my Strava connection" | Shows connection status |
 | "Disconnect my Strava account" | Unlinks Strava and clears stored tokens |
 | "Get my Strava profile" | Shows your profile info |
+| "What's my FTP?" | Shows your Functional Threshold Power (FTP) in your athlete profile |
 | "Update my weight to 72.5 kg" | Updates your athlete weight in Strava |
 | "What shoes do I have?" | Lists your shoes and usage distance |
 | "How many km are on the bike I rode in activity 12345?" | Shows one bike or pair of shoes by gear ID: brand, model, distance |
@@ -448,7 +451,7 @@ The server implements the Model Context Protocol (MCP) and exposes 30 tools for 
 
 Contributions are welcome! New here? Issues labelled [`good first issue`](https://github.com/r-huijts/strava-mcp/labels/good%20first%20issue) are a good place to start.
 
-1. Comment on the issue first to say you're working on it, so two people don't do the same work.
+1. Comment on the issue first to say you're working on it, so two people don't do the same work. You don't need to wait for a reply or to be assigned: you can start right away. If someone else has already said they're working on it, check with them first.
 2. Keep the pull request focused on one change, and add tests for it.
 3. Run `npm run build`, `npm run lint` and `npm test` before you open the pull request.
 4. Never put tokens, client secrets or other credentials in code, tests or logs.

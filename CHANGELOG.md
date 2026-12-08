@@ -9,6 +9,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 - Use one uniform sample grid for all activity streams, keeping alignment and coverage consistent for negative, zero and noisy data (#93).
 
+### Added
+- Report `normalized_power_estimated` next to `normalized_power`, true when the median gap between recorded points in the `time` stream is more than 5 s, so a caller can present a value built mostly from interpolation as an estimate instead of exact (#99).
+
+### Changed
+- Fetch the `time` stream for the normalized-power calculation when `watts` is requested without it, and leave the time stream out of the response unless the caller asked for it, so `normalized_power` is available without changing the shape that was requested (#99).
+
+## 1.5.0 - 2026-12-07
+
+### Added
+- Show the athlete's FTP in `get-athlete-profile` (#88).
+- Set MCP tool annotations on every tool, so a client can tell tools that only read data from tools that change something and ask before running them. `update-athlete-weight`, `star-segment`, `connect-strava`, `disconnect-strava` and the route export tools are marked as not read-only, and `openWorldHint` shows which tools call the Strava API (#97).
+
+### Fixed
+- Measure normalized power over a 30-second window on the time stream instead of 30 data points, so a `low` or `medium` resolution stream no longer reports a value averaged over a longer interval, fill the seconds inside a pause with zero power instead of interpolating across the stop, and leave the value out when no time stream is available (#94).
+
 ### Security
 - Write `~/.config/strava-mcp/config.json` with mode `0600` and create its folder with mode `0700`, so other users on the same computer cannot read the client secret and tokens. A file or folder left by an earlier version is tightened the next time the config is saved (#86).
 - Harden the local setup server that `connect-strava` starts: it now listens on `127.0.0.1` only, refuses requests for other host names, and requires a per-session token for the setup form and the reset link, so other devices on the network and other web pages cannot change the saved credentials.
@@ -16,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Log failed requests as method, path, status and Strava's message only. Before, some logs contained the full request, which could include the access token, the client secret and the refresh token.
 
 ### Documentation
+- State in the contributing guide that contributors can start on an issue right after commenting, without waiting for a reply or an assignment, and should check with anyone who already claimed it.
 - Move the contributing guide out of the collapsed developer section, and state that AI tools are welcome as long as contributors take responsibility for what they submit.
 - Update the README: compare this server with Strava's official connector, fix the Claude Code command, explain the `ROUTE_EXPORT_PATH` setting, correct the config priority and tool count, replace examples that need Extended Access, and expand the contributing guide. Make `TROUBLESHOOTING.md` a general page.
 
