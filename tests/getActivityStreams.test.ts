@@ -2,7 +2,8 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { 
     formatStreamDataCompact, 
     formatStreamDataVerbose, 
-    downsampleStream, 
+    downsampleStream,
+    downsampleStreams,
     calculateOptimalChunkSize,
     getActivityStreamsTool 
 } from "../src/tools/getActivityStreams.js";
@@ -124,6 +125,65 @@ describe('downsampleStream', () => {
         expect(result.length).toBeLessThanOrEqual(100);
         expect(Array.isArray(result[0])).toBe(true);
         expect(result[0]).toHaveLength(2);
+    });
+});
+
+describe('downsampleStreams', () => {
+    it('uses a uniform shared grid, keeps streams aligned and preserves endpoints', () => {
+        const n = 1000;
+        // Time in seconds at 2s sampling, so time value and array index differ
+        const timeData = Array.from({ length: n }, (_, i) => i * 2);
+        // Each stream has distinct values so a shared source index is observable.
+        const hrData = Array.from({ length: n }, (_, i) => (i === 506 ? 200 : 100));
+        const cadenceData = Array.from({ length: n }, (_, i) => 80 + (i % 10));
+        const [time, hr, cad] = downsampleStreams(
+            [createMockStream('time', timeData), createMockStream('heartrate', hrData), createMockStream('cadence', cadenceData)],
+            100
+        );
+
+        expect(time!.data.length).toBe(100);
+        expect(hr!.data.length).toBe(100);
+        expect(cad!.data.length).toBe(100);
+        expect(time!.data[time!.data.length - 1]).toBe(n * 2 - 2);
+        // Item i of every stream must come from the same original sample
+        time!.data.forEach((sec: number, i: number) => {
+            expect(hr!.data[i]).toBe(hrData[sec / 2]);
+            expect(cad!.data[i]).toBe(cadenceData[sec / 2]);
+        });
+        const sourceIndices = time!.data.map((sec: number) => sec / 2);
+        const gaps = sourceIndices.slice(1).map((idx: number, i: number) => idx - sourceIndices[i]!);
+        expect(Math.max(...gaps)).toBeLessThanOrEqual(Math.ceil((n - 1) / 99));
+    });
+
+    it.each([
+        ['noisy data', Array.from({ length: 1000 }, (_, i) => 200 + (i % 2 === 0 ? 150 : -50))],
+        ['negative values', Array.from({ length: 1000 }, (_, i) => -50 + (i % 7))],
+        ['zero values', Array.from({ length: 1000 }, (_, i) => (i % 10 === 0 ? 0 : 200))],
+    ])('keeps uniform coverage for %s', (_name, values) => {
+        const result = downsampleStreams(
+            [createMockStream('time', Array.from({ length: 1000 }, (_, i) => i)), createMockStream('watts', values)],
+            100
+        );
+        const indices = result[0]!.data;
+        const gaps = indices.slice(1).map((idx: number, i: number) => idx - indices[i]!);
+
+        expect(indices).toHaveLength(100);
+        expect(indices[0]).toBe(0);
+        expect(indices.at(-1)).toBe(999);
+        expect(Math.max(...gaps)).toBeLessThanOrEqual(Math.ceil(999 / 99));
+        expect(result[1]!.data).toEqual(indices.map((idx: number) => values[idx]));
+    });
+
+    it('maps a stream of a different length proportionally and keeps its length', () => {
+        const timeData = Array.from({ length: 1000 }, (_, i) => i);
+        const shortData = Array.from({ length: 500 }, (_, i) => i);
+        const [time, short] = downsampleStreams(
+            [createMockStream('time', timeData), createMockStream('watts', shortData)],
+            100
+        );
+
+        expect(short!.data.length).toBe(time!.data.length);
+        expect(short!.data[short!.data.length - 1]).toBe(499);
     });
 });
 
