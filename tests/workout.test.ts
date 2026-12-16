@@ -50,7 +50,20 @@ describe('WorkoutSchema', () => {
         expect(result.success).toBe(false);
         expect(result.error?.issues).toHaveLength(1);
         expect(result.error?.issues[0].path).toEqual(['segments', 1, 'messages', 1, 'timeOffset']);
-        expect(result.error?.issues[0].message).toBe('Message 1 of block 1 (steady) is at 60 seconds, but the block lasts 60 seconds');
+        expect(result.error?.issues[0].message).toBe('Message 2 of block 2 (steady) is at 60 seconds, but the block lasts 60 seconds');
+    });
+
+    it('rejects unknown fields instead of dropping them', () => {
+        const result = WorkoutSchema.safeParse(withSegments([
+            { type: 'steady', duration: 60, power: 1, message: [{ timeOffset: 5, message: 'go' }] },
+        ]));
+        expect(result.success).toBe(false);
+        expect(result.error?.issues).toHaveLength(1);
+        expect(result.error?.issues[0]).toMatchObject({ code: 'unrecognized_keys', keys: ['message'], path: ['segments', 0] });
+
+        expect(WorkoutSchema.safeParse({ ...workout, title: 'Extra' }).success).toBe(false);
+        const extraInMessage = [{ type: 'freeride', duration: 60, messages: [{ timeOffset: 5, message: 'go', text: 'go' }] }];
+        expect(WorkoutSchema.safeParse(withSegments(extraInMessage)).success).toBe(false);
     });
 
     it('measures an intervals block over all repeats for message timing', () => {

@@ -20,19 +20,19 @@ const power = z
 const blockOptions = {
     cadence: z.number().int().positive().optional(),
     messages: z
-        .array(z.object({ timeOffset: z.number().int().min(0), message: z.string().min(1) }))
+        .array(z.strictObject({ timeOffset: z.number().int().min(0), message: z.string().min(1) }))
         .optional(),
 };
 
 const rangeBlock = <T extends "warmup" | "cooldown" | "ramp">(type: T) =>
-    z.object({ type: z.literal(type), duration, powerLow: power, powerHigh: power, ...blockOptions });
+    z.strictObject({ type: z.literal(type), duration, powerLow: power, powerHigh: power, ...blockOptions });
 
 export const SegmentSchema = z.discriminatedUnion("type", [
     rangeBlock("warmup"),
     rangeBlock("cooldown"),
     rangeBlock("ramp"),
-    z.object({ type: z.literal("steady"), duration, power, ...blockOptions }),
-    z.object({
+    z.strictObject({ type: z.literal("steady"), duration, power, ...blockOptions }),
+    z.strictObject({
         type: z.literal("intervals"),
         repeat: z.number().int().positive(),
         onDuration: duration,
@@ -41,7 +41,7 @@ export const SegmentSchema = z.discriminatedUnion("type", [
         offPower: power,
         ...blockOptions,
     }),
-    z.object({ type: z.literal("freeride"), duration, ...blockOptions }),
+    z.strictObject({ type: z.literal("freeride"), duration, ...blockOptions }),
 ]);
 
 export type WorkoutSegment = z.infer<typeof SegmentSchema>;
@@ -53,7 +53,7 @@ export function segmentDuration(segment: WorkoutSegment): number {
 }
 
 export const WorkoutSchema = z
-    .object({
+    .strictObject({
         name: z.string().trim().min(1),
         description: z.string().optional(),
         sport: z
@@ -69,7 +69,7 @@ export const WorkoutSchema = z
                     ctx.addIssue({
                         code: "custom",
                         path: ["segments", i, "messages", j, "timeOffset"],
-                        message: `Message ${j} of block ${i} (${segment.type}) is at ${m.timeOffset} seconds, but the block lasts ${length} seconds`,
+                        message: `Message ${j + 1} of block ${i + 1} (${segment.type}) is at ${m.timeOffset} seconds, but the block lasts ${length} seconds`,
                     });
                 }
             });
