@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - Add the workout data schema for the planned `create-zwift-workout` tool, with power limited to 0.3–2.0 of FTP (or of threshold pace for runs), messages that must fall within their block, a 6-hour maximum, and unknown fields rejected (#89).
+- Add the `.zwo` generator for the planned `create-zwift-workout` tool: it writes every block type with cadence and `<textevent>` messages, and XML-escapes all text (#89).
 - Report `normalized_power_estimated` next to `normalized_power`, true when the median gap between recorded points in the `time` stream is more than 5 s, so a caller can present a value built mostly from interpolation as an estimate instead of exact (#99).
 
 ### Removed
