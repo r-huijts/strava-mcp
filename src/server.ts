@@ -36,6 +36,7 @@ import { connectStravaTool, disconnectStravaTool, checkStravaConnectionTool } fr
 import { getSegmentLeaderboardTool } from './tools/getSegmentLeaderboard.js';
 import { updateAthleteWeightTool } from "./tools/updateAthleteWeight.js";
 import { getActivityCommentsTool } from './tools/getActivityComments.js';
+import { createZwiftWorkoutTool } from './tools/createZwiftWorkout.js';
 import { loadConfig } from './config.js';
 import { describeError } from './errorLog.js';
 
@@ -321,6 +322,20 @@ server.tool(
     getActivityCommentsTool.inputSchema?.shape ?? {},
     READ_ONLY_STRAVA_TOOL,
     getActivityCommentsTool.execute
+);
+
+// --- Register create-zwift-workout tool ---
+// registerTool takes the whole WorkoutSchema, so unknown fields, message timing
+// and the total duration are checked too (a `.shape` would drop those checks).
+server.registerTool(
+    createZwiftWorkoutTool.name,
+    {
+        description: createZwiftWorkoutTool.description,
+        inputSchema: createZwiftWorkoutTool.inputSchema,
+        // Builds the file in memory; it only reads the FTP from Strava.
+        annotations: READ_ONLY_STRAVA_TOOL,
+    },
+    createZwiftWorkoutTool.execute
 );
 
 // --- Helper Functions ---
