@@ -1,8 +1,9 @@
+import { describeError } from "../errorLog.js";
 import { getAuthenticatedAthlete } from "../stravaClient.js";
 import { WorkoutSchema, segmentDuration, type Workout, type WorkoutSegment } from "../workout.js";
 import { workoutToZwo } from "../zwo.js";
 
-const description = `Creates a Zwift workout (.zwo file) from a structured list of blocks (#89).
+const description = `Creates a Zwift workout (.zwo file) from a structured list of blocks.
 
 Before calling this tool:
 1. Read the athlete's recent training (the last 2-4 weeks of activities) and their FTP and power zones with the other tools.
@@ -44,7 +45,7 @@ async function readFtp(): Promise<number | undefined> {
         const athlete = await getAuthenticatedAthlete(token);
         return athlete.ftp ?? undefined;
     } catch (error) {
-        console.error("create-zwift-workout: could not read the FTP:", error instanceof Error ? error.message : error);
+        console.error("create-zwift-workout: could not read the FTP:", describeError(error));
         return undefined;
     }
 }
