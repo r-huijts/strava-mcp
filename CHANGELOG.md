@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - Fetch the `time` stream for the normalized-power calculation when `watts` is requested without it, and leave the time stream out of the response unless the caller asked for it, so `normalized_power` is available without changing the shape that was requested (#99).
+- `max_points` in `get-activity-streams` now summarizes the full recording into equal time buckets instead of picking samples: a time-weighted average, minimum and maximum per stream, with pauses left out and a `method` field that explains the values. This changes the response shape when `max_points` is set, and `resolution` is ignored in that case. Calls without `max_points` are unchanged (#103).
 
 ## 1.5.0 - 2026-12-07
 

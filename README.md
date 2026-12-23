@@ -435,7 +435,9 @@ The `get-activity-streams` tool uses a compact format by default, reducing paylo
 - **Compact format** (default): Raw arrays with metadata, ~70-80% smaller, ideal for LLM processing
 - **Verbose format**: Human-readable objects with formatted values (backward compatible)
 - **Smart chunking**: Large activities automatically split into ~50KB chunks
-- **Optional downsampling**: Can reduce very large datasets while preserving key features
+- **Time buckets** (`max_points`, recommended for analysis): Reads the full recording and summarizes it into equal time intervals, with a time-weighted average, minimum and maximum per stream. Pauses in the recording are left out
+
+A pause is a gap in the recording longer than 10 seconds, or longer than 5 times the median sample interval if that is larger. Normalized power uses 30-second windows that never span a pause, so a stretch between two pauses that is shorter than 30 seconds does not count towards it. A ride with many short stops can therefore show a lower value than you expect, or none.
 
 The compact format includes comprehensive metadata (units, descriptions, statistics) so LLMs can understand the raw numeric data.
 
