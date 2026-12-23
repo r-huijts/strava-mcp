@@ -34,11 +34,11 @@ export const inputSchema = z.object({
         ),
     resolution: z.enum(RESOLUTION_TYPES).optional()
         .describe(
-            'Data resolution. Affects number of data points returned:\n' +
-            '- low: ~100 points (recommended for LLM analysis)\n' +
+            'Data resolution of the raw samples. Ignored when max_points is set, which always reads the full stream:\n' +
+            '- low: ~100 points\n' +
             '- medium: ~1000 points\n' +
             '- high: ~10000 points (warning: very large payload, may cause slowness)\n' +
-            'Defaults to "low" when omitted. Pass explicitly if you need more data.'
+            'Defaults to "low" when omitted. For analysis, prefer max_points.'
         ),
     series_type: z.enum(['time', 'distance']).optional()
         .default('distance')
@@ -66,10 +66,12 @@ export const inputSchema = z.object({
             '- compact: Raw arrays, minified JSON (~70-80% smaller, LLM-friendly)\n' +
             '- verbose: Human-readable objects with formatted values (backward compatible)'
         ),
-    max_points: z.number().optional()
+    max_points: z.number().int().min(1).optional()
         .describe(
-            'Maximum number of data points to return. If activity exceeds this, data will be intelligently downsampled ' +
-            'while preserving peaks and valleys. Useful for very large activities.'
+            'Recommended for analysis. Summarizes an activity with more samples than this into this many equal time ' +
+            'buckets, the same for every stream: time-weighted avg, min and max for numeric streams, distance at the ' +
+            'end of the bucket, one recorded latlng point, and the share of time moving. Pauses in the recording are ' +
+            'left out, and a bucket inside a pause is null. metadata.method explains the values.'
         ),
     summary_only: z.boolean().optional().default(false)
         .describe(
@@ -325,6 +327,11 @@ export function downsampleStreams<T extends BaseStream>(streams: T[], maxPoints:
     });
 }
 
+// Loops instead of Math.max(...data): spreading a full stream of a very long activity
+// (over ~100,000 samples) overflows the call stack.
+const maxOf = (data: number[]): number => data.reduce((a, b) => Math.max(a, b), -Infinity);
+const minOf = (data: number[]): number => data.reduce((a, b) => Math.min(a, b), Infinity);
+
 // Calculate optimal chunk size based on estimated JSON size (exported for testing)
 export function calculateOptimalChunkSize(
     totalPoints: number,
@@ -385,7 +392,7 @@ export const getActivityStreamsTool = {
         '3. Smart Pagination: Get data in manageable chunks optimized for LLM context limits\n' +
         '4. Rich Statistics: Includes min/max/avg for numeric streams\n' +
         '5. Dual Format Support: Compact (LLM-optimized) or verbose (human-readable)\n' +
-        '6. Intelligent Downsampling: Automatically reduce large datasets while preserving key features\n\n' +
+        '6. Time Buckets: Summarize the full activity with max_points (avg, min and max per time interval)\n\n' +
         
         'Format Options:\n' +
         '- compact (default): Raw arrays, minified JSON, ~70-80% smaller payloads, ideal for LLM processing\n' +
@@ -408,7 +415,9 @@ export const getActivityStreamsTool = {
         '- Not all streams are available for all activities\n' +
         '- Older activities might have limited data\n' +
         '- Large activities are automatically chunked to ~50KB per message\n' +
-        '- Use max_points parameter to downsample very large activities intelligently',
+        '- For analysis, use max_points: it summarizes the full recording instead of picking samples\n' +
+        '- normalized_power uses 30-second windows that never span a pause, so riding between two pauses that are ' +
+        'less than 30 seconds apart does not count, and the value is left out when no window fits',
     inputSchema,
     execute: async ({ id, types = ['time', 'distance', 'heartrate', 'cadence', 'watts'], resolution: rawResolution, series_type, page = 1, points_per_page = 100, format = 'compact', max_points, summary_only = false }: GetActivityStreamsParams) => {
         // Default resolution to 'low' for LLM-friendly payloads (issue #14).
@@ -429,18 +438,20 @@ export const getActivityStreamsTool = {
             stravaApi.defaults.headers.common['Authorization'] = `Bearer ${token}`;
             
             // Build query parameters
-            // Always send resolution to control payload size (defaults to 'low' for issue #14)
+            // Send resolution to control the payload size of raw samples (defaults to 'low' for issue #14)
             const params: Record<string, any> = {};
-            params.resolution = resolution;
+            // Buckets need the full stream, which Strava returns when no resolution is sent (#103)
+            if (max_points === undefined) params.resolution = resolution;
             if (series_type) params.series_type = series_type;
 
             // Convert query params to string
             const queryString = new URLSearchParams(params).toString();
 
-            // `normalized_power` is built from the time stream, so fetch it even when the caller
-            // did not ask for it, and drop it from the response afterwards so the caller still
+            // `normalized_power` and the time buckets need the time stream, so fetch it even when the
+            // caller did not ask for it, and drop it from the response afterwards so the caller still
             // gets the shape they asked for (#99, point 4).
-            const addedTimeStream: boolean = types.includes('watts') && !types.includes('time');
+            const addedTimeStream: boolean =
+                (types.includes('watts') || max_points !== undefined) && !types.includes('time');
             const fetchTypes: string[] = addedTimeStream ? [...types, 'time'] : types;
 
             // Build the endpoint URL with types in the path
@@ -491,8 +502,8 @@ export const getActivityStreamsTool = {
                         if (hrData.length > 0) {
                             stats = {
                                 ...stats,
-                                max: Math.max(...hrData),
-                                min: Math.min(...hrData),
+                                max: maxOf(hrData),
+                                min: minOf(hrData),
                                 avg: Math.round(hrData.reduce((a, b) => a + b, 0) / hrData.length)
                             };
                         }
@@ -507,7 +518,7 @@ export const getActivityStreamsTool = {
                             const normalizedPower = calculateNormalizedPower(powerData, timeData);
                             stats = {
                                 ...stats,
-                                max: Math.max(...powerData),
+                                max: maxOf(powerData),
                                 avg: Math.round(powerData.reduce((a, b) => a + b, 0) / powerData.length),
                                 ...(normalizedPower !== null ? {
                                     normalized_power: normalizedPower,
@@ -522,7 +533,7 @@ export const getActivityStreamsTool = {
                         if (velocityData.length > 0) {
                             stats = {
                                 ...stats,
-                                max_kph: Math.round(Math.max(...velocityData) * 3.6 * 10) / 10,
+                                max_kph: Math.round(maxOf(velocityData) * 3.6 * 10) / 10,
                                 avg_kph: Math.round(velocityData.reduce((a, b) => a + b, 0) / velocityData.length * 3.6 * 10) / 10
                             };
                         }
@@ -533,7 +544,7 @@ export const getActivityStreamsTool = {
                 streamStats[stream.type] = stats;
             });
 
-            // The time stream was fetched only so the power statistics could use it. Leaving it
+            // The time stream was fetched only for the power statistics and the buckets. Leaving it
             // in the response would change the shape for a caller who asked for `watts` alone.
             if (addedTimeStream) {
                 // The statistics above were computed for every fetched stream, so the time stream
@@ -574,19 +585,31 @@ export const getActivityStreamsTool = {
                 };
             }
 
-            // Apply downsampling if max_points is specified
+            // Summarize into time buckets if max_points is specified. Without a time stream there
+            // are no intervals to measure, so the samples are picked on a uniform grid instead.
+            let buckets: TimeBuckets | null = null;
             if (max_points && totalPoints > max_points) {
                 originalPoints = totalPoints;
-                streams = downsampleStreams(streams, max_points);
+                buckets = bucketStreams(streams, timeStream?.data ?? [], max_points);
+                streams = (buckets?.streams as StreamSet | undefined) ?? downsampleStreams(streams, max_points);
                 referenceStream = streams[0]!;
                 totalPoints = referenceStream.data.length;
                 wasDownsampled = true;
             }
 
+            const downsampleInfo = wasDownsampled && {
+                downsampled: true,
+                original_points: originalPoints,
+                ...(buckets && { bucket_seconds: buckets.bucketSeconds, buckets: totalPoints, method: buckets.method })
+            };
+            const formatData = (stream: BaseStream, data: any[]) => buckets
+                ? formatBucketData(stream, data, format)
+                : format === 'compact' ? formatStreamDataCompact(stream, data) : formatStreamDataVerbose(stream, data);
+
             // Special case: return all data in multiple messages if points_per_page is -1
             if (points_per_page === -1) {
                 // Calculate optimal chunk size based on format
-                const CHUNK_SIZE = calculateOptimalChunkSize(totalPoints, streams.length, format);
+                const CHUNK_SIZE = calculateOptimalChunkSize(totalPoints, streams.length * (buckets ? 3 : 1), format);
                 const numChunks = Math.ceil(totalPoints / CHUNK_SIZE);
 
                 // Return array of messages
@@ -620,7 +643,7 @@ export const getActivityStreamsTool = {
                                               temp: 'celsius',
                                               grade_smooth: 'percent',
                                               latlng: '[latitude, longitude]',
-                                              moving: 'boolean'
+                                              moving: buckets ? 'share of time (0 to 1)' : 'boolean'
                                           },
                                           stream_descriptions: {
                                               time: 'Time elapsed from activity start',
@@ -635,7 +658,7 @@ export const getActivityStreamsTool = {
                                               latlng: 'GPS coordinates [latitude, longitude]',
                                               moving: 'Whether athlete was moving'
                                           },
-                                          ...(wasDownsampled && { downsampled: true, original_points: originalPoints })
+                                          ...downsampleInfo
                                       },
                                       statistics: streamStats
                                   }, format === 'compact' ? undefined : null, format === 'compact' ? undefined : 2)
@@ -649,10 +672,7 @@ export const getActivityStreamsTool = {
                             // Process each stream for this chunk
                             streams.forEach(stream => {
                                 const chunkData = stream.data.slice(chunkStart, chunkEnd);
-                                const processedData = format === 'compact' 
-                                    ? formatStreamDataCompact(stream, chunkData)
-                                    : formatStreamDataVerbose(stream, chunkData);
-                                streamData.data[stream.type] = processedData;
+                                streamData.data[stream.type] = formatData(stream, chunkData);
                             });
 
                             return {
@@ -704,7 +724,7 @@ export const getActivityStreamsTool = {
                         temp: 'celsius',
                         grade_smooth: 'percent',
                         latlng: '[latitude, longitude]',
-                        moving: 'boolean'
+                        moving: buckets ? 'share of time (0 to 1)' : 'boolean'
                     },
                     stream_descriptions: {
                         time: 'Time elapsed from activity start',
@@ -719,7 +739,7 @@ export const getActivityStreamsTool = {
                         latlng: 'GPS coordinates [latitude, longitude]',
                         moving: 'Whether athlete was moving'
                     },
-                    ...(wasDownsampled && { downsampled: true, original_points: originalPoints })
+                    ...downsampleInfo
                 },
                 statistics: streamStats,
                 data: {}
@@ -728,10 +748,7 @@ export const getActivityStreamsTool = {
             // Process each stream with pagination
             streams.forEach(stream => {
                 const paginatedData = stream.data.slice(startIdx, endIdx);
-                const processedData = format === 'compact' 
-                    ? formatStreamDataCompact(stream, paginatedData)
-                    : formatStreamDataVerbose(stream, paginatedData);
-                streamData.data[stream.type] = processedData;
+                streamData.data[stream.type] = formatData(stream, paginatedData);
             });
 
             return {
@@ -894,4 +911,118 @@ export function calculateNormalizedPower(powerData: number[], timeData?: number[
 
     const average = fourthPowers.reduce((a, b) => a + b, 0) / fourthPowers.length;
     return Math.round(Math.pow(average, 0.25));
+}
+
+// --- Time buckets (#103) ----------------------------------------------------------------
+
+export interface BucketSummary {
+    avg: number;
+    min: number;
+    max: number;
+}
+
+export interface TimeBuckets {
+    streams: BaseStream[];
+    bucketSeconds: number;
+    method: string;
+}
+
+// Decimals that make sense per stream; every other digit only costs tokens.
+const BUCKET_DECIMALS: Record<string, number> = {
+    heartrate: 0, watts: 0, cadence: 0, latlng: 5, moving: 2
+};
+
+function roundTo(value: number, decimals: number): number {
+    return Number(value.toFixed(decimals));
+}
+
+// Split the recording into at most maxPoints equal time intervals, shared by every stream, and
+// summarize each stream per interval. A second counts as the interval [s, s + 1), so 3600
+// samples at 1 Hz are 3600 seconds. Averages are taken over the 1 Hz series that normalized
+// power uses, which weights every sample by time. A pause adds no values, so a bucket inside
+// one is null. Returns null without a usable time stream.
+export function bucketStreams(streams: BaseStream[], timeData: number[], maxPoints: number): TimeBuckets | null {
+    const times = timeData.filter(time => Number.isFinite(time)).sort((a, b) => a - b);
+    if (times.length < 2) return null;
+
+    const start = times[0]!;
+    const duration = times[times.length - 1]! - start + 1;
+    const count = Math.max(1, Math.min(maxPoints, Math.floor(duration)));
+    const width = duration / count;
+    const gapLimit = pauseGapLimit(times.map(time => ({ time })));
+    const bucketOf = (time: number) => Math.min(count - 1, Math.floor((time - start) / width));
+
+    const summarize = (stream: BaseStream): any[] => {
+        if (stream.type === 'time') {
+            return Array.from({ length: count }, (_, i) => roundTo(start + i * width, 1));
+        }
+        const decimals = BUCKET_DECIMALS[stream.type] ?? 1;
+        // A stream of a different length is scaled onto the time stream, as in downsampleStreams
+        const scale = stream.data.length > 1 ? (times.length - 1) / (stream.data.length - 1) : 0;
+        const points = stream.data
+            .map((value, i) => ({ time: times[Math.round(i * scale)]!, value }))
+            .filter(point => point.value !== null && point.value !== undefined);
+
+        if (stream.type === 'latlng') {
+            // The recorded point closest to the middle: averaging coordinates cuts corners
+            const nearest: ({ time: number; value: [number, number] } | null)[] = Array(count).fill(null);
+            for (const point of points) {
+                const i = bucketOf(point.time);
+                const middle = start + (i + 0.5) * width;
+                const best = nearest[i];
+                if (!best || Math.abs(point.time - middle) < Math.abs(best.time - middle)) nearest[i] = point;
+            }
+            return nearest.map(point => point && point.value.map(degrees => roundTo(degrees, decimals)));
+        }
+
+        const cells = Array.from({ length: count }, () => ({ sum: 0, seconds: 0, min: Infinity, max: -Infinity, last: 0 }));
+        for (const segment of splitAtPauses(points.map(p => ({ time: p.time, value: Number(p.value) })), gapLimit)) {
+            const firstSecond = segment.length === 1 ? segment[0]!.time : Math.ceil(segment[0]!.time);
+            resampleSegmentTo1Hz(segment).forEach((value, i) => {
+                const cell = cells[bucketOf(firstSecond + i)]!;
+                cell.sum += value;
+                cell.seconds++;
+                cell.min = Math.min(cell.min, value);
+                cell.max = Math.max(cell.max, value);
+                cell.last = value;
+            });
+            // Recorded samples between two whole seconds still count as extremes
+            for (const { time, value } of segment) {
+                const cell = cells[bucketOf(time)]!;
+                cell.min = Math.min(cell.min, value);
+                cell.max = Math.max(cell.max, value);
+            }
+        }
+        return cells.map(cell => {
+            if (cell.seconds === 0) return null;
+            if (stream.type === 'distance') return roundTo(cell.last, decimals);
+            const avg = roundTo(cell.sum / cell.seconds, decimals);
+            if (stream.type === 'moving') return avg;
+            return { avg, min: roundTo(cell.min, decimals), max: roundTo(cell.max, decimals) };
+        });
+    };
+
+    return {
+        streams: streams.map(stream => ({ ...stream, data: summarize(stream) })),
+        bucketSeconds: roundTo(width, 2),
+        method: 'Item i covers the same time interval in every stream. time: start of the bucket; distance: value at ' +
+            'the end of the bucket; latlng: recorded point closest to the middle; moving: share of time moving; other ' +
+            `streams: time-weighted avg, min and max. Pauses (gaps longer than ${roundTo(gapLimit, 1)} s) are excluded; ` +
+            'null means no data in the bucket.'
+    };
+}
+
+// Compact output keeps one array per statistic; verbose output formats every value.
+export function formatBucketData(stream: BaseStream, data: any[], format: 'compact' | 'verbose'): any {
+    const hasSummary = !['time', 'distance', 'latlng', 'moving'].includes(stream.type);
+    if (format === 'compact') {
+        if (!hasSummary) return data;
+        const column = (key: keyof BucketSummary) => data.map((bucket: BucketSummary | null) => bucket && bucket[key]);
+        return { avg: column('avg'), min: column('min'), max: column('max') };
+    }
+    const formatValue = (value: any) => formatStreamDataVerbose(stream, [value])[0];
+    return data.map(bucket => {
+        if (bucket === null || !hasSummary) return bucket === null ? null : formatValue(bucket);
+        return { avg: formatValue(bucket.avg), min: formatValue(bucket.min), max: formatValue(bucket.max) };
+    });
 }
