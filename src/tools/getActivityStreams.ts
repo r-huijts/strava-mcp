@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { stravaApi } from '../stravaClient.js';
+import { handleApiError, stravaApi } from '../stravaClient.js';
 import { stravaIdSchema } from '../ids.js';
 
 // Define stream types available in Strava API
@@ -446,7 +446,18 @@ export const getActivityStreamsTool = {
             // Build the endpoint URL with types in the path
             const endpoint = `/activities/${id}/streams/${fetchTypes.join(',')}${queryString ? '?' + queryString : ''}`;
             
-            const response = await stravaApi.get<StreamSet>(endpoint);
+            const response = await stravaApi.get<StreamSet>(endpoint).catch(async error => {
+                if (error.response?.status !== 401) throw error;
+                try {
+                    // Only refresh here: handleApiError hides the status that the message below needs.
+                    await handleApiError(error, `getActivityStreams for ID ${id}`, async () => {});
+                } catch {
+                    throw error;
+                }
+                // Retry once, outside the handler, so a second 401 cannot start another refresh.
+                stravaApi.defaults.headers.common['Authorization'] = `Bearer ${process.env.STRAVA_ACCESS_TOKEN}`;
+                return stravaApi.get<StreamSet>(endpoint);
+            });
             let streams = response.data;
 
             if (!streams || streams.length === 0) {
