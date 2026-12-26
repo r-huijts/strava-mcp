@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - Use one uniform sample grid for all activity streams, keeping alignment and coverage consistent for negative, zero and noisy data (#93).
+- Refresh an expired access token in `get-activity-streams` and repeat the request once, as the other tools do, instead of failing with a 401.
 
 ### Added
 - Add the workout data schema for the planned `create-zwift-workout` tool, with power limited to 0.3–2.0 of FTP (or of threshold pace for runs), messages that must fall within their block, a 6-hour maximum, and unknown fields rejected (#89).
